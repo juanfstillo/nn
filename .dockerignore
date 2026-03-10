@@ -1,0 +1,9 @@
+/vendor
+/node_modules
+.git
+.env
+.env.*
+*.md
+tests
+phpunit.xml
+.dockerignore

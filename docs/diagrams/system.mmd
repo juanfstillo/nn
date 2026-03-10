@@ -1,0 +1,13 @@
+flowchart LR
+    subgraph clients
+        C[HTTP Client]
+    end
+    subgraph stack
+        N[nginx:80]
+        P[php-fpm:9000]
+        N --> P
+        P --> MYSQL[(MySQL:3306)]
+        P --> MONGO[(Mongo:27017)]
+        P --> REDIS[(Redis:6379)]
+    end
+    C -->|:8088| N
