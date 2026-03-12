@@ -1,0 +1,38 @@
+{
+  "mail": "planner@planner.com",
+  "name": "Carlos Benitez",
+  "phone": 1161422349,
+  "companyName": "Planner S.A.",
+  "companySize": "51 - 100",
+  "factura": true,
+  "emailFactura": "finanzas@planner.com",
+  "sectors": [
+    {
+      "name": "Edificio de oficinas Planner",
+      "subsectors": [
+        {
+          "name": "PB - Hall",
+          "tasks": [
+            {
+              "sector": "0",
+              "subsector": "0",
+              "id": 23,
+              "name": "a. Barrido",
+              "rubro": "2. Pisos interiores",
+              "surface": "2.3 Porcelanatos, Vinílicos y Cerámicos lisos",
+              "surfaceId": "160c2326-b862-4b40-bcd9-b598e8475451",
+              "surfaceIdReal": 23,
+              "intensity": "media",
+              "frecuency": 14,
+              "recommendedFrequency": 14,
+              "surfaceSize": 1700,
+              "tipo_unitario_fijo": 5,
+              "tipo_unitario_variable": 0.2,
+              "tiempoPorVez": 2550
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
