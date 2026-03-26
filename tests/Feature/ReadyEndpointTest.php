@@ -13,7 +13,8 @@ class ReadyEndpointTest extends TestCase
     {
         $response = $this->getJson('/api/ready');
 
-        $response->assertStatusIn([200, 503])
+        $this->assertContains($response->status(), [200, 503], $response->getContent());
+        $response
             ->assertJsonStructure([
                 'status',
                 'service',

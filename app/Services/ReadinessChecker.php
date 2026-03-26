@@ -6,10 +6,10 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
-use MongoDB\Driver\Manager;
 use MongoDB\Driver\Command;
+use MongoDB\Driver\Manager;
 
-final class ReadinessChecker
+class ReadinessChecker
 {
     private const SERVICE_NAME = 'planner-api';
 
@@ -48,6 +48,7 @@ final class ReadinessChecker
         $start = $this->microtimeMs();
         try {
             DB::connection('mysql')->select('SELECT 1');
+
             return [
                 'status' => 'ok',
                 'latency_ms' => (int) round($this->microtimeMs() - $start),
@@ -70,6 +71,7 @@ final class ReadinessChecker
         $start = $this->microtimeMs();
         try {
             Redis::connection()->ping();
+
             return [
                 'status' => 'ok',
                 'latency_ms' => (int) round($this->microtimeMs() - $start),
@@ -92,6 +94,7 @@ final class ReadinessChecker
         $start = $this->microtimeMs();
         try {
             $this->mongoPing();
+
             return [
                 'status' => 'ok',
                 'latency_ms' => (int) round($this->microtimeMs() - $start),
@@ -111,7 +114,8 @@ final class ReadinessChecker
         if (mb_strlen($message) <= self::MAX_ERROR_LENGTH) {
             return $message;
         }
-        return mb_substr($message, 0, self::MAX_ERROR_LENGTH - 3) . '...';
+
+        return mb_substr($message, 0, self::MAX_ERROR_LENGTH - 3).'...';
     }
 
     /**

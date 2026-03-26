@@ -16,7 +16,7 @@ class HealthController extends Controller
     {
         return response()->json([
             'status' => 'ok',
-            'service' => 'check-api',
+            'service' => 'planner-api',
             'version' => 'v0',
             'timestamp' => now()->utc()->toIso8601String(),
         ]);

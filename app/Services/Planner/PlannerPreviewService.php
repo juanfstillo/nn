@@ -10,6 +10,10 @@ namespace App\Services\Planner;
  */
 class PlannerPreviewService
 {
+    public function __construct(
+        private readonly PlannerPayloadNormalizer $normalizer,
+    ) {}
+
     /**
      * Build UI-ready import summary from raw Planner payload.
      */
@@ -58,48 +62,10 @@ class PlannerPreviewService
 
     /**
      * Build CHECK-domain normalized preview (company, locations, areas, plan_items) without persisting.
+     * Delegates to {@see PlannerPayloadNormalizer::normalizeForOperationalImport} so the future import uses the same projection.
      */
     public function buildNormalizePreview(array $payload): array
     {
-        $sectors = $payload['sectors'] ?? [];
-        $locations = [];
-        $areas = [];
-        $planItems = [];
-
-        foreach ($sectors as $sector) {
-            $locationName = $sector['name'] ?? '';
-            $locations[] = ['name' => $locationName];
-
-            $subsectors = $sector['subsectors'] ?? [];
-            foreach ($subsectors as $sub) {
-                $areaName = $sub['name'] ?? '';
-                $areas[] = [
-                    'location_name' => $locationName,
-                    'name' => $areaName,
-                ];
-
-                $tasks = $sub['tasks'] ?? [];
-                foreach ($tasks as $task) {
-                    $planItems[] = [
-                        'area_name' => $areaName,
-                        'task_name' => $task['name'] ?? '',
-                        'surface' => $task['surface'] ?? '',
-                        'intensity' => $task['intensity'] ?? '',
-                        'frequency_code' => (int) ($task['frecuency'] ?? $task['recommendedFrequency'] ?? 0),
-                        'surface_size' => (int) ($task['surfaceSize'] ?? 0),
-                        'estimated_seconds' => (int) ($task['tiempoPorVez'] ?? 0),
-                    ];
-                }
-            }
-        }
-
-        return [
-            'company' => [
-                'external_name' => $payload['companyName'] ?? '',
-            ],
-            'locations' => $locations,
-            'areas' => $areas,
-            'plan_items' => $planItems,
-        ];
+        return $this->normalizer->normalizeForOperationalImport($payload);
     }
 }

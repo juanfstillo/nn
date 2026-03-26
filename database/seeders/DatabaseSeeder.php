@@ -8,6 +8,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        //
+        $this->call(PlannerImportBaselineSeeder::class);
+        $this->call(ApiAccessUserSeeder::class);
     }
 }

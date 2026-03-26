@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\AssignmentController;
+use App\Http\Controllers\Api\AuthTokenController;
 use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\LocationController;
+use App\Http\Controllers\Api\PlanImportController;
 use App\Http\Controllers\Api\Planner\PlannerDocumentController;
 use App\Http\Controllers\Api\Planner\PlannerImportPreviewController;
 use App\Http\Controllers\Api\Planner\PlannerNormalizePreviewController;
@@ -20,6 +22,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
 Route::get('/ready', ReadyController::class);
+
+Route::post('/auth/token', [AuthTokenController::class, 'store']);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/plans/import', PlanImportController::class);
+});
 
 // Planner: validation and preview (real logic)
 Route::prefix('planner')->group(function () {

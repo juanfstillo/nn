@@ -43,20 +43,51 @@ class PlannerValidationService
             ];
         }
 
-        if (! empty($payload['sectors'])) {
+        if (! empty($payload['sectors']) && is_array($payload['sectors'])) {
             foreach ($payload['sectors'] as $i => $sector) {
+                if (! is_array($sector)) {
+                    $errors[] = [
+                        'code' => 'SECTOR_NOT_OBJECT',
+                        'message' => "Sector at index {$i} must be an object.",
+                    ];
+
+                    continue;
+                }
                 if (empty($sector['name'])) {
                     $errors[] = [
                         'code' => 'SECTOR_MISSING_NAME',
                         'message' => "Sector at index {$i} must have a 'name'.",
                     ];
                 }
-                $subsectors = $sector['subsectors'] ?? [];
-                if (! is_array($subsectors)) {
+                if (! array_key_exists('subsectors', $sector) || ! is_array($sector['subsectors'])) {
                     $errors[] = [
                         'code' => 'SUBSECTORS_NOT_ARRAY',
                         'message' => "Sector at index {$i} must have 'subsectors' as array.",
                     ];
+
+                    continue;
+                }
+                foreach ($sector['subsectors'] as $j => $sub) {
+                    if (! is_array($sub)) {
+                        $errors[] = [
+                            'code' => 'SUBSECTOR_NOT_OBJECT',
+                            'message' => "Subsector at sector {$i}, index {$j} must be an object.",
+                        ];
+
+                        continue;
+                    }
+                    if (empty($sub['name'])) {
+                        $errors[] = [
+                            'code' => 'SUBSECTOR_MISSING_NAME',
+                            'message' => "Subsector at sector {$i}, index {$j} must have a 'name'.",
+                        ];
+                    }
+                    if (! array_key_exists('tasks', $sub) || ! is_array($sub['tasks'])) {
+                        $errors[] = [
+                            'code' => 'TASKS_NOT_ARRAY',
+                            'message' => "Subsector at sector {$i}, index {$j} must have 'tasks' as array.",
+                        ];
+                    }
                 }
             }
         }
@@ -84,9 +115,29 @@ class PlannerValidationService
     private function payloadUsesLegacyFrequencyField(array $payload): bool
     {
         $sectors = $payload['sectors'] ?? [];
+        if (! is_array($sectors)) {
+            return false;
+        }
         foreach ($sectors as $sector) {
-            foreach ($sector['subsectors'] ?? [] as $sub) {
-                foreach ($sub['tasks'] ?? [] as $task) {
+            if (! is_array($sector)) {
+                continue;
+            }
+            $subsectors = $sector['subsectors'] ?? [];
+            if (! is_array($subsectors)) {
+                continue;
+            }
+            foreach ($subsectors as $sub) {
+                if (! is_array($sub)) {
+                    continue;
+                }
+                $tasks = $sub['tasks'] ?? [];
+                if (! is_array($tasks)) {
+                    continue;
+                }
+                foreach ($tasks as $task) {
+                    if (! is_array($task)) {
+                        continue;
+                    }
                     if (array_key_exists(self::LEGACY_FREQUENCY_FIELD, $task)) {
                         return true;
                     }
