@@ -1,6 +1,47 @@
 # planner-api
 
-Docker-first Laravel API for the 8-week backend plan. All endpoints are under `/api`. No Blade views; MySQL (operational data) + MongoDB (historical payloads) + Redis (cache/queue).
+Docker-first **Laravel API** for the planner backend programme. All HTTP routes are under **`/api`**. No Blade UI. **MySQL** holds operational relational data; **MongoDB** stores import/idempotency history; **Redis** backs cache/queue infrastructure.
+
+## Milestone 2 scope (delivered)
+
+This repo state is intended to **close Milestone 2**: reproducible Docker stack, health/readiness, **contract-first plan import** with JSON Schema v1, normalisation, transactional MySQL persistence, Mongo audit/history, **`Idempotency-Key`** semantics, and **minimal Sanctum Bearer auth** on import.
+
+| Method | Path | Auth | Role in M2 |
+|--------|------|------|------------|
+| GET | `/api/health` | Public | Liveness |
+| GET | `/api/ready` | Public | MySQL + Mongo + Redis checks |
+| POST | `/api/auth/token` | Public | Issue personal access token (`email`, `password`) |
+| POST | `/api/plans/import` | Bearer token | Validated import + idempotency |
+
+Other `/api/*` routes (planner preview, stub assignments, etc.) exist for integration scaffolding but are **not** the hardened M2 contract surface; treat **import + health + ready + token** as the reportable set.
+
+**Technical closeout / handoff:** [docs/99-milestone-2-closeout.md](docs/99-milestone-2-closeout.md).
+
+**Import contract (schema, errors, idempotency):** [docs/contracts/README.md](docs/contracts/README.md).
+
+### How `Idempotency-Key` works (summary)
+
+1. Send a **non-empty** `Idempotency-Key` header on every `POST /api/plans/import` (after authenticating).
+2. The server fingerprints the **raw JSON body** with **SHA-256** (hex). Same key + same bytes → **replay** (HTTP **200** after an initial **201**, same JSON body). Same key + different bytes → **409** (`IDEMPOTENCY_CONFLICT`).
+3. Failed validations (**422**) are also stored per key+body so intentional retries get a stable response.
+4. Full detail: [docs/contracts/README.md](docs/contracts/README.md#idempotency).
+
+### Known limitations (M2)
+
+- **No single distributed transaction** across MySQL and Mongo; see closeout doc for consistency implications.
+- **No outbox / async import pipeline** in this milestone.
+- **No RBAC, tenant context, or correlation-id** middleware yet.
+- Seeded API user is for **local/demo** only (`planner-api@example.test` after `db:seed`).
+
+## Running tests
+
+With the stack up:
+
+```bash
+docker compose exec app php artisan test
+```
+
+Feature tests cover health, readiness, token issuance, import (including **401** without token, schema **422**, idempotency **400/409**, replay **200**, empty importable set). See [docs/02-dev/02-running-tests.md](docs/02-dev/02-running-tests.md).
 
 ## Prerequisites
 
@@ -29,7 +70,76 @@ curl http://localhost:8088/api/health
 
 # Verify dependencies: readiness endpoint
 curl http://localhost:8088/api/ready
+
+# Optional: seed baseline + API user for manual import tests (see Authentication)
+docker compose exec app php artisan db:seed
 ```
+
+## Authentication (Bearer, Milestone 2)
+
+Plan import is protected with **Laravel Sanctum** personal access tokens (`Authorization: Bearer <token>`). Health and readiness stay public.
+
+### POST /api/auth/token
+
+Issues a token. Request body (JSON):
+
+| Field      | Required |
+|------------|----------|
+| `email`    | yes      |
+| `password` | yes      |
+
+**Valid credentials (200):**
+
+```json
+{
+  "token_type": "Bearer",
+  "token": "<plain-text-token>",
+  "user": { "id": 1, "name": "…", "email": "…" }
+}
+```
+
+**Invalid credentials (401):**
+
+```json
+{ "message": "Invalid credentials." }
+```
+
+After `php artisan db:seed`, a dev user exists (from `ApiAccessUserSeeder`): **`planner-api@example.test`** / **`password`**. Change or remove this in non-local environments.
+
+### Example: obtain token
+
+```bash
+curl -s -X POST http://localhost:8088/api/auth/token \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"email":"planner-api@example.test","password":"password"}'
+```
+
+### Example: import with token
+
+Use the `token` value from the response and a unique `Idempotency-Key` per logical import:
+
+```bash
+TOKEN="<paste-token-here>"
+curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:8088/api/plans/import \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: demo-$(date +%s)" \
+  -d @docs/example_payload_planner.json
+```
+
+### Example: import without token → 401
+
+```bash
+curl -s -w "\nHTTP %{http_code}\n" -X POST http://localhost:8088/api/plans/import \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -H "Idempotency-Key: no-auth-demo" \
+  -d '{"companyName":"X","sectors":[]}'
+```
+
+Expected JSON body includes `"message": "Unauthenticated."` and HTTP **401**.
 
 ## API endpoints
 
@@ -43,6 +153,7 @@ Liveness check: app is running and responding. No dependency checks.
 {
   "status": "ok",
   "service": "planner-api",
+  "version": "v0",
   "timestamp": "2025-03-04T12:00:00+00:00"
 }
 ```
@@ -121,9 +232,10 @@ If `/api/ready` returns **503** or one of `checks` has `"status": "fail"`:
 ## Documentation
 
 - [Overview and scope](docs/00-overview.md)
+- [Milestone 2 closeout / handoff](docs/99-milestone-2-closeout.md)
 - [Architecture](docs/01-architecture/)
 - [Local setup and tests](docs/02-dev/)
-- [API contracts (schemas)](docs/contracts/README.md)
+- [API contracts — import, idempotency, errors](docs/contracts/README.md)
 - [Architecture Decision Records (ADRs)](docs/04-decisions/)
 - [Milestone 1 closeout](docs/99-milestone-1-closeout.md)
 

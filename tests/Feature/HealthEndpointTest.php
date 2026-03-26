@@ -16,6 +16,7 @@ class HealthEndpointTest extends TestCase
             ->assertJsonStructure([
                 'status',
                 'service',
+                'version',
                 'timestamp',
             ])
             ->assertJson([
