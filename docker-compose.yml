@@ -1,3 +1,4 @@
+# Full-stack local dev (Laravel + Vite). See docs/frontend-docker-integration.md
 services:
   nginx:
     image: nginx:alpine
@@ -16,6 +17,24 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: planner-frontend
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_PROXY_TARGET: http://nginx:80
+    depends_on:
+      nginx:
+        condition: service_started
+    stdin_open: true
+    tty: true
 
   app:
     build:
@@ -86,3 +105,4 @@ volumes:
   mysql_data:
   mongo_data:
   redis_data:
+  frontend_node_modules:

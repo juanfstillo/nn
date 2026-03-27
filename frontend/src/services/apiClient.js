@@ -1,45 +1,38 @@
 import axios from 'axios';
 
-// 1. Configuración Base
-const apiClient = axios.create({
-  // Todas las rutas de esta API están bajo el prefijo /api [cite: 26]
-  baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
-  headers: {
-    // Formato obligatorio para request y response [cite: 29]
-    'Content-Type': 'application/json', 
-  },
-});
+const rawApiBase = import.meta.env.VITE_API_URL
+const baseURL =
+  rawApiBase && String(rawApiBase).trim() !== ''
+    ? `${String(rawApiBase).replace(/\/$/, '')}/api`
+    : '/api'
 
-// 2. Interceptor de Respuestas
-apiClient.interceptors.response.use(
-  (response) => {
-    // Si la petición es exitosa, el backend envía un envelope con 'data' y opcionalmente 'meta'[cite: 32, 33].
-    // Devolvemos response.data directamente para que el componente no tenga que hacer res.data.data
-    return response.data; 
+const apiClient = axios.create({
+  baseURL,
+  headers: {
+    'Content-Type': 'application/json',
   },
+})
+
+apiClient.interceptors.response.use(
+  (response) => response.data,
   (error) => {
-    // 3. Manejo de Errores Estandarizado
-    // El backend devuelve un envelope 'error' con code, message y details (ej: error 422)[cite: 34, 37].
-    if (error.response && error.response.data && error.response.data.error) {
-      const backendError = error.response.data.error;
-      
-      // Rechazamos la promesa solo con el objeto de error limpio [cite: 38]
+    if (error.response?.data?.error) {
+      const backendError = error.response.data.error
       return Promise.reject({
         code: backendError.code || 'UNKNOWN_CODE',
-        message: backendError.message || 'Error en el servidor',
+        message: backendError.message || 'Server error',
         details: backendError.details || null,
-        status: error.response.status
-      });
+        status: error.response.status,
+      })
     }
 
-    // Fallback por si el servidor se cae o no hay internet
     return Promise.reject({
       code: 'NETWORK_ERROR',
-      message: 'No se pudo conectar con el servidor.',
+      message: 'Could not reach the server.',
       details: null,
-      status: error.response ? error.response.status : 0
-    });
+      status: error.response ? error.response.status : 0,
+    })
   }
-);
+)
 
 export default apiClient;

@@ -1,5 +1,7 @@
 /vendor
 /node_modules
+/frontend/dist
+/frontend/dist-ssr
 .env
 .env.backup
 .env.production
