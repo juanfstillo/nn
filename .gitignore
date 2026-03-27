@@ -1,5 +1,7 @@
 /vendor
 /node_modules
+/frontend/dist
+/frontend/dist-ssr
 .env
 .env.backup
 .env.production
@@ -22,3 +24,9 @@ yarn-error.log
 !/storage/framework/views/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
+.DS_Store
+**/.DS_Store
+._*
+**/.Trashes
+/bootstrap/cache/packages.php
+/bootstrap/cache/services.php

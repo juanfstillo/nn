@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gestiona-dark antialiased;
+  }
+}
+
+/* ============================================
+   Unified Table Design System
+   All data tables must use these classes.
+   ============================================ */
+@layer components {
+
+  /* Outer wrapper: white card with shadow */
+  .ck-table-wrapper {
+    @apply bg-white shadow-lg rounded-xl overflow-hidden border border-gray-100;
+  }
+
+  /* Header bar above the table (title + actions) */
+  .ck-table-header {
+    @apply p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50;
+  }
+
+  .ck-table-title {
+    @apply text-2xl font-bold text-gestiona-dark;
+  }
+
+  /* Scrollable container */
+  .ck-table-scroll {
+    @apply overflow-x-auto;
+  }
+
+  /* The <table> element itself */
+  .ck-table {
+    @apply min-w-full text-left text-sm whitespace-nowrap;
+  }
+
+  /* <thead> */
+  .ck-thead {
+    @apply bg-gestiona-dark text-white uppercase tracking-wider font-semibold text-xs;
+  }
+
+  /* <th> cells */
+  .ck-th {
+    @apply px-6 py-4;
+  }
+
+  /* <tbody> */
+  .ck-tbody {
+    @apply divide-y divide-gray-100;
+  }
+
+  /* <tr> in body */
+  .ck-tr {
+    @apply hover:bg-gray-50 transition-colors;
+  }
+
+  /* Standard <td> */
+  .ck-td {
+    @apply px-6 py-4;
+  }
+
+  /* Primary column (bold, dark text) */
+  .ck-td-primary {
+    @apply px-6 py-4 font-bold text-gestiona-dark;
+  }
+
+  /* Secondary column (muted) */
+  .ck-td-secondary {
+    @apply px-6 py-4 text-gray-600;
+  }
+
+  /* Actions cell (centered) */
+  .ck-td-actions {
+    @apply px-6 py-4 text-center;
+  }
+
+  /* Empty-state row */
+  .ck-td-empty {
+    @apply px-6 py-12 text-center text-gray-500 text-lg;
+  }
+
+  /* Action button styles */
+  .ck-btn-view {
+    @apply p-2 bg-cyan-600 text-white rounded hover:bg-cyan-700 transition-colors shadow-sm;
+  }
+
+  .ck-btn-edit {
+    @apply p-2 bg-amber-500 text-white rounded hover:bg-amber-600 transition-colors shadow-sm;
+  }
+
+  .ck-btn-delete {
+    @apply p-2 bg-gestiona-red text-white rounded hover:bg-red-700 transition-colors shadow-sm;
+  }
+
+  /* Table footer / pagination bar */
+  .ck-table-footer {
+    @apply p-4 border-t border-gray-100 flex justify-between items-center text-sm text-gray-600 bg-white;
+  }
+}

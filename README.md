@@ -75,6 +75,10 @@ curl http://localhost:8088/api/ready
 docker compose exec app php artisan db:seed
 ```
 
+### React frontend (Vite, optional UI)
+
+With the default Compose file, **`docker compose up`** also starts the **`frontend`** service (Vite on **http://localhost:5173**). The API stays on **http://localhost:8088**. Ports, env vars, proxy behaviour, and team workflow: **[docs/frontend-docker-integration.md](docs/frontend-docker-integration.md)**.
+
 ## Authentication (Bearer, Milestone 2)
 
 Plan import is protected with **Laravel Sanctum** personal access tokens (`Authorization: Bearer <token>`). Health and readiness stay public.
