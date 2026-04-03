@@ -73,14 +73,6 @@ The `PlanImport.jsx` component implements a robust 4-step process to ensure zero
 - **Idempotency**: Every import request includes a unique `Idempotency-Key` (UUID). This allows for safe retries in case of network failure without duplicating records.
 - **Transactional Integrity**: Uses the backend's `DB::transaction` support to ensure that either the whole plan is imported or nothing is, preventing partial/corrupt data.
 
-## 🏢 Data Drill-Down
-
-The **Company Management** view (`CompanyList.jsx`) now operates on live data:
-
-- **Companies**: Fetched on component mount.
-- **Locations**: Dynamically fetched upon company selection.
-- **Areas**: Fetched upon location selection.
-  _All data is rendered directly from the MySQL operational store, replacing previous mock fixtures._
 
 ## 🔌 API Client (`apiClient.js`)
 
