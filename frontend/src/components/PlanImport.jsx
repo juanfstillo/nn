@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import apiClient from '../services/apiClient';
 
 export const PlanImport = () => {
   const [jsonInput, setJsonInput] = useState('');
@@ -9,43 +10,52 @@ export const PlanImport = () => {
   const [previewData, setPreviewData] = useState(null);
   const [normalizeData, setNormalizeData] = useState(null);
   
-  // Estado para errores generales (HTTP 422, 500, etc.)
+  // Estado para errores generales
   const [httpError, setHttpError] = useState(null);
+  
+  // Estado extra para mensaje de éxito de importación
+  const [importSuccessMessage, setImportSuccessMessage] = useState(null);
 
-  // Helper para hacer las llamadas POST
   const executeStep = async (endpoint, setter) => {
     try {
       setLoading(true);
       setHttpError(null);
+      setImportSuccessMessage(null);
       
-      // Validamos que sea un JSON válido antes de mandarlo
       const parsedPayload = JSON.parse(jsonInput);
+      const idempotencyKey = crypto.randomUUID();
 
+      // --- CORRECCIÓN DE RUTA SEGÚN MILESTONE 2 ---
+      // Los previews usan /planner/ pero la importación real usa /plans/
+      const url = endpoint === 'import' ? '/plans/import' : `/planner/${endpoint}`;
 
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/planner/${endpoint}`, {
-        method: 'POST',
+      const response = await apiClient.post(url, parsedPayload, {
         headers: { 
-          'Content-Type': 'application/json',
-          'Accept': 'application/json' // <-- ¡ESTA ES LA LÍNEA MÁGICA!
-        },
-        body: JSON.stringify(parsedPayload)
+          'Idempotency-Key': idempotencyKey 
+        }
       });
 
-      const json = await response.json();
-
-      if (!response.ok) {
-        // Manejo de errores de Laravel (ej. 422) [cite: 92]
-        throw new Error(json.error?.message || 'Error en la petición');
+      if (typeof setter === 'string') {
+        setImportSuccessMessage(setter);
+      } else {
+        setter(response.data || response);
       }
-
-      // Guardamos el resultado exitoso
-      setter(json.data);
 
     } catch (err) {
       if (err instanceof SyntaxError) {
         setHttpError('El texto ingresado no es un JSON válido.');
+        return;
+      }
+
+      // Atajamos errores específicos del Milestone 2 [cite: 167]
+      if (err.status === 409) {
+        setHttpError('Conflicto (409): Este plan ya fue procesado anteriormente. Llave de idempotencia duplicada.');
+      } else if (err.status === 422) {
+        setHttpError('Error de Validación (422): El formato del JSON no coincide con la estructura requerida.');
+      } else if (err.status === 401) {
+        setHttpError('No autorizado (401): Tu sesión ha expirado.');
       } else {
-        setHttpError(err.message);
+        setHttpError(err.message || 'Ocurrió un error de conexión con el servidor.');
       }
     } finally {
       setLoading(false);
@@ -57,6 +67,7 @@ export const PlanImport = () => {
     setPreviewData(null);
     setNormalizeData(null);
     setHttpError(null);
+    setImportSuccessMessage(null);
   };
 
   return (
@@ -68,17 +79,25 @@ export const PlanImport = () => {
 
       {httpError && (
         <div className="p-4 bg-red-50 border-l-4 border-gestiona-red text-gestiona-red rounded-md shadow-sm font-medium">
-          Error: {httpError}
+          {httpError}
+        </div>
+      )}
+      
+      {importSuccessMessage && (
+        <div className="p-4 bg-green-50 border-l-4 border-gestiona-green-dark text-gestiona-green-dark rounded-md shadow-sm font-bold text-lg text-center animate-fade-in-up">
+          ✅ {importSuccessMessage}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         
-        {/* COLUMNA IZQUIERDA: Ingreso del JSON */}
         <div className="bg-white p-6 shadow-sm border border-gray-200 rounded-xl flex flex-col h-[600px]">
           <div className="flex justify-between items-center mb-4">
             <h3 className="font-bold text-gestiona-dark">Payload Original (JSON)</h3>
-            <button onClick={() => setJsonInput('{\n  "companyName": "Ejemplo S.A.",\n  "sectors": []\n}')} className="text-xs text-gestiona-green-dark hover:underline font-bold">
+            <button 
+              onClick={() => setJsonInput('{\n  "companyName": "Planner S.A.",\n  "sectors": []\n}')} 
+              className="text-xs text-gestiona-green-dark hover:underline font-bold"
+            >
               Cargar Ejemplo
             </button>
           </div>
@@ -86,7 +105,7 @@ export const PlanImport = () => {
             value={jsonInput}
             onChange={(e) => {
               setJsonInput(e.target.value);
-              resetFlow(); // Si el usuario edita, reseteamos los resultados
+              resetFlow();
             }}
             placeholder="Pega aquí el JSON proveniente de Planner..."
             className="flex-1 w-full bg-gray-50 border border-gray-200 rounded-md p-4 text-sm font-mono text-gray-700 focus:outline-none focus:border-gestiona-green focus:ring-1 focus:ring-gestiona-green resize-none"
@@ -102,25 +121,18 @@ export const PlanImport = () => {
           </div>
         </div>
 
-        {/* COLUMNA DERECHA: Resultados del flujo */}
         <div className="space-y-4 h-[600px] overflow-y-auto pr-2">
-          
-          {/* PASO 1: Resultado de la Validación [cite: 74, 91] */}
           {validationResult && (
             <div className={`p-5 rounded-xl border ${validationResult.is_valid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
               <h4 className={`font-bold text-lg mb-2 flex items-center gap-2 ${validationResult.is_valid ? 'text-green-800' : 'text-red-800'}`}>
                 {validationResult.is_valid ? '✅ Estructura Válida' : '❌ Errores de Estructura'}
               </h4>
-              
               {!validationResult.is_valid && validationResult.errors?.map((err, i) => (
                 <p key={i} className="text-sm text-red-600 mb-1">• {err.message} <span className="text-xs opacity-70">({err.code})</span></p>
               ))}
-
               {validationResult.warnings?.map((warn, i) => (
                 <p key={i} className="text-sm text-yellow-700 mt-2">⚠️ {warn.message}</p>
               ))}
-
-              {/* Si es válido, habilitamos el siguiente paso */}
               {validationResult.is_valid && (
                 <button
                   onClick={() => executeStep('import-preview', setPreviewData)}
@@ -133,7 +145,6 @@ export const PlanImport = () => {
             </div>
           )}
 
-          {/* PASO 2: Resumen de Importación (import-preview) [cite: 98] */}
           {previewData && (
             <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm animate-fade-in-up">
               <h4 className="font-bold text-gestiona-dark mb-4 border-b border-gray-100 pb-2">Resumen del Plan</h4>
@@ -155,7 +166,6 @@ export const PlanImport = () => {
                   <p className="font-bold">{previewData.summary?.task_count || 0}</p>
                 </div>
               </div>
-
               <button
                   onClick={() => executeStep('normalize-preview', setNormalizeData)}
                   disabled={loading}
@@ -166,7 +176,6 @@ export const PlanImport = () => {
             </div>
           )}
 
-          {/* PASO 3: Normalización (normalize-preview) [cite: 130] */}
           {normalizeData && (
             <div className="bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-inner text-gray-200 animate-fade-in-up">
               <h4 className="font-bold text-white mb-2 flex items-center gap-2">
@@ -191,9 +200,19 @@ export const PlanImport = () => {
                   <p className="text-sm mt-1 text-gray-400 italic">... lista de tareas aplanadas ...</p>
                 </div>
               </div>
+
+              <div className="mt-6 pt-6 border-t border-gray-600">
+                <button
+                  onClick={() => executeStep('import', '¡Plan importado exitosamente a la base de datos!')}
+                  disabled={loading}
+                  className="w-full py-4 bg-gestiona-green text-gestiona-dark text-base md:text-lg font-black rounded-xl hover:bg-gestiona-green-dark transition-colors shadow-lg flex justify-center items-center gap-2"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
+                  4. CONFIRMAR E IMPORTAR PLAN
+                </button>
+              </div>
             </div>
           )}
-
         </div>
       </div>
     </div>
