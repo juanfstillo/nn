@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BulkAssignmentRequest;
+use App\Services\AssignmentBulkService;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,6 +17,15 @@ use Illuminate\Http\Request;
  */
 class AssignmentController extends Controller
 {
+    public function bulk(BulkAssignmentRequest $request, AssignmentBulkService $assignmentBulkService): JsonResponse
+    {
+        $this->requireCompanyId($request);
+
+        $data = $assignmentBulkService->sync($request->validated());
+
+        return response()->json(['data' => $data]);
+    }
+
     public function myAssignments(): JsonResponse
     {
         $assignments = $this->stubAssignmentsList();
@@ -91,5 +103,17 @@ class AssignmentController extends Controller
             'area_name' => 'PB - Hall',
             'observations' => null,
         ];
+    }
+
+    private function requireCompanyId(Request $request): void
+    {
+        if ($request->user()?->company_id === null) {
+            throw new HttpResponseException(response()->json([
+                'error' => [
+                    'code' => 'COMPANY_REQUIRED',
+                    'message' => 'Authenticated user has no company assigned.',
+                ],
+            ], 403));
+        }
     }
 }

@@ -39,6 +39,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/work-modules', [WorkModuleController::class, 'store']);
     Route::patch('/work-modules/{work_module}', [WorkModuleController::class, 'update']);
     Route::delete('/work-modules/{work_module}', [WorkModuleController::class, 'destroy']);
+
+    Route::post('/assignments/bulk', [AssignmentController::class, 'bulk']);
 });
 
 // Planner: validation and preview (real logic)
