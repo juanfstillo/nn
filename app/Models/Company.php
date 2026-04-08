@@ -23,4 +23,9 @@ class Company extends Model
     {
         return $this->hasMany(Operator::class);
     }
+
+    public function workModules(): HasMany
+    {
+        return $this->hasMany(WorkModule::class);
+    }
 }
