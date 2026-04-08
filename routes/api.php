@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AssignmentController;
 use App\Http\Controllers\Api\AuthTokenController;
 use App\Http\Controllers\Api\CompanyController;
+use App\Http\Controllers\Api\OperatorController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\PlanImportController;
@@ -27,6 +28,11 @@ Route::post('/auth/token', [AuthTokenController::class, 'store']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/plans/import', PlanImportController::class);
+
+    Route::get('/operators', [OperatorController::class, 'index']);
+    Route::post('/operators', [OperatorController::class, 'store']);
+    Route::put('/operators/{operator}', [OperatorController::class, 'update']);
+    Route::delete('/operators/{operator}', [OperatorController::class, 'destroy']);
 });
 
 // Planner: validation and preview (real logic)
