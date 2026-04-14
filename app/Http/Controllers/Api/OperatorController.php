@@ -13,6 +13,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\Response;
 
 final class OperatorController extends Controller
 {
@@ -64,10 +65,9 @@ final class OperatorController extends Controller
         return (new OperatorResource($updated))->response();
     }
 
-    public function destroy(Request $request, int $operator): JsonResponse
+    public function destroy(Request $request, int $operator): Response
     {
         $this->requireCompanyId($request);
-
         $this->operatorService->delete($operator);
 
         return response()->noContent();
