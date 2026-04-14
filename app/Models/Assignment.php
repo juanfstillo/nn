@@ -12,16 +12,31 @@ class Assignment extends Model
 {
     use SoftDeletes;
 
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
+    public const STATUS_COMPLETED = 'completed';
+
     protected $fillable = [
         'company_id',
         'work_module_id',
         'scheduled_date',
         'task_id',
         'operator_id',
+        'status',
+        'started_at',
+        'completed_at',
     ];
 
     protected $casts = [
         'scheduled_date' => 'date',
+        'started_at' => 'datetime',
+        'completed_at' => 'datetime',
+    ];
+
+    protected $attributes = [
+        'status' => self::STATUS_PENDING,
     ];
 
     public function company(): BelongsTo

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Operator;
+use App\Models\Planning;
 use App\Models\User;
 use App\Models\WorkModule;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -49,9 +50,14 @@ class WorkModuleService
     public function create(array $data): WorkModule
     {
         $companyId = $this->tenantCompanyId();
+        $planningId = $data['planning_id'] ?? null;
+        if ($planningId !== null) {
+            $this->assertPlanningInTenant((int) $planningId);
+        }
 
         return WorkModule::query()->create([
             'company_id' => $companyId,
+            'planning_id' => $planningId,
             'scheduled_date' => $data['scheduled_date'],
             'duration_hours' => $data['duration_hours'],
             'operator_id' => $data['operator_id'] ?? null,
@@ -67,6 +73,10 @@ class WorkModuleService
         $module = $this->findForTenantOrFail($workModuleId);
 
         $this->assertNoDurationChangeWhenAssigned($module, $data);
+
+        if (array_key_exists('planning_id', $data) && $data['planning_id'] !== null) {
+            $this->assertPlanningInTenant((int) $data['planning_id']);
+        }
 
         $module->fill($data);
         $module->save();
@@ -96,6 +106,26 @@ class WorkModuleService
     }
 
     /**
+     * @param  array{scheduled_date: string, duration_hours: int}  $data
+     */
+    public function createForPlanning(Planning $planning, array $data): WorkModule
+    {
+        if ($planning->company_id !== $this->tenantCompanyId()) {
+            throw new AuthorizationException('Company scope required.');
+        }
+
+        return WorkModule::query()->create([
+            'company_id' => $planning->company_id,
+            'planning_id' => $planning->id,
+            'scheduled_date' => $data['scheduled_date'],
+            'duration_hours' => $data['duration_hours'],
+            'operator_id' => null,
+            'position' => 0,
+        ]);
+    }
+
+
+    /**
      * @param  array<string, mixed>  $data
      */
     private function assertNoDurationChangeWhenAssigned(WorkModule $module, array $data): void
@@ -116,6 +146,14 @@ class WorkModuleService
         Operator::query()
             ->forCompany($this->tenantCompanyId())
             ->whereKey($operatorId)
+            ->firstOrFail();
+    }
+
+    private function assertPlanningInTenant(int $planningId): void
+    {
+        Planning::query()
+            ->forCompany($this->tenantCompanyId())
+            ->whereKey($planningId)
             ->firstOrFail();
     }
 
