@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use App\Models\Operator;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\Rule;
+
+class UpdateWorkModuleRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->company_id !== null;
+    }
+
+    protected function failedAuthorization(): void
+    {
+        throw new HttpResponseException(response()->json([
+            'error' => [
+                'code' => 'COMPANY_REQUIRED',
+                'message' => 'Authenticated user has no company assigned.',
+            ],
+        ], 403));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $companyId = $this->user()?->company_id;
+
+        return [
+            'operator_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('operators', 'id')->where(function ($query) use ($companyId) {
+                    return $query
+                        ->where('company_id', $companyId)
+                        ->where('status', Operator::STATUS_ACTIVE)
+                        ->whereNull('deleted_at');
+                }),
+            ],
+            'position' => ['sometimes', 'integer', 'min:0'],
+            'planning_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('plannings', 'id')->where(function ($query) use ($companyId) {
+                    return $query
+                        ->where('company_id', $companyId)
+                        ->whereNull('deleted_at');
+                }),
+            ],
+        ];
+    }
+}

@@ -1,6 +1,21 @@
 import { useEffect, useState } from 'react';
 import { formatUTCTime } from '../utils/dateFormatter';
 
+const rawApiBase = import.meta.env.VITE_API_URL;
+const apiBase =
+  rawApiBase && String(rawApiBase).trim() !== ''
+    ? `${String(rawApiBase).replace(/\/$/, '')}/api`
+    : '/api';
+
+function authHeaders(extra = {}) {
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('api_token') : null;
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extra,
+  };
+}
+
 export const AssignmentList = () => {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -14,7 +29,9 @@ export const AssignmentList = () => {
   const fetchAssignments = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/me/assignments`);
+      const response = await fetch(`${apiBase}/me/assignments`, {
+        headers: authHeaders(),
+      });
       if (!response.ok) throw new Error('Error al obtener tus asignaciones');
       
       const json = await response.json();
@@ -37,20 +54,15 @@ export const AssignmentList = () => {
       setActionLoading(true);
       
       // Mapeamos la acción a la URL correcta
-      let url = `${import.meta.env.VITE_API_URL}/api/assignments/${id}`;
+      let url = `${apiBase}/assignments/${id}`;
       let method = 'POST';
 
       if (actionType === 'start') url += '/start';
       if (actionType === 'complete') url += '/complete';
-      if (actionType === 'pause') {
-          url += '/status';
-          method = 'PATCH';
-      }
 
       const response = await fetch(url, {
-        method: method,
-        headers: { 'Content-Type': 'application/json' },
-        body: actionType === 'pause' ? JSON.stringify({ status: 'paused' }) : null
+        method,
+        headers: authHeaders(),
       });
 
       if (!response.ok) throw new Error(`Error al ${actionType} la asignación`);
@@ -62,11 +74,9 @@ export const AssignmentList = () => {
       if (actionType === 'complete') {
         setSelectedAssignment(null);
       } else {
-        // Simulamos la actualización local del modal
-        setSelectedAssignment(prev => ({ 
-            ...prev, 
-            status: actionType === 'start' ? 'in_progress' : 'paused' 
-        }));
+        setSelectedAssignment((prev) =>
+          prev ? { ...prev, status: actionType === 'start' ? 'in_progress' : prev.status } : prev
+        );
       }
 
     } catch (err) {
@@ -205,24 +215,14 @@ export const AssignmentList = () => {
                 )}
 
                 {selectedAssignment.status === 'in_progress' && (
-                  <>
-                    <button 
-                      onClick={() => handleAction('complete', selectedAssignment.id)}
-                      disabled={actionLoading}
-                      className="w-full py-4 bg-gestiona-dark text-white text-lg font-bold rounded-xl hover:bg-black transition-colors shadow-md flex justify-center items-center gap-2 disabled:opacity-50"
-                    >
-                      <svg className="w-6 h-6 text-gestiona-green" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
-                      {actionLoading ? 'Guardando...' : 'Marcar como Completada'}
-                    </button>
-                    
-                    <button 
-                      onClick={() => handleAction('pause', selectedAssignment.id)}
-                      disabled={actionLoading}
-                      className="w-full py-3 bg-white text-gray-700 font-bold rounded-xl border-2 border-gray-200 hover:bg-gray-50 transition-colors flex justify-center items-center gap-2 disabled:opacity-50"
-                    >
-                      Pausar Tarea
-                    </button>
-                  </>
+                  <button
+                    onClick={() => handleAction('complete', selectedAssignment.id)}
+                    disabled={actionLoading}
+                    className="w-full py-4 bg-gestiona-dark text-white text-lg font-bold rounded-xl hover:bg-black transition-colors shadow-md flex justify-center items-center gap-2 disabled:opacity-50"
+                  >
+                    <svg className="w-6 h-6 text-gestiona-green" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
+                    {actionLoading ? 'Guardando...' : 'Marcar como Completada'}
+                  </button>
                 )}
               </div>
             </div>
