@@ -20,6 +20,7 @@ class WorkModule extends Model
 
     protected $fillable = [
         'company_id',
+        'planning_id',
         'scheduled_date',
         'duration_hours',
         'operator_id',
@@ -35,6 +36,11 @@ class WorkModule extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function planning(): BelongsTo
+    {
+        return $this->belongsTo(Planning::class);
     }
 
     public function operator(): BelongsTo

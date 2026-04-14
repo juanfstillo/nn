@@ -52,6 +52,15 @@ class StoreWorkModuleRequest extends FormRequest
                 }),
             ],
             'position' => ['sometimes', 'integer', 'min:0'],
+            'planning_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('plannings', 'id')->where(function ($query) use ($companyId) {
+                    return $query
+                        ->where('company_id', $companyId)
+                        ->whereNull('deleted_at');
+                }),
+            ],
         ];
     }
 }

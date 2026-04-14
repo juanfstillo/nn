@@ -6,17 +6,23 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkAssignmentRequest;
+use App\Http\Requests\MoveAssignmentRequest;
+use App\Models\Assignment;
+use App\Models\Planning;
 use App\Services\AssignmentBulkService;
+use App\Services\AssignmentExecutionService;
+use App\Services\PlanningSnapshotService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
-/**
- * Early assignment endpoints: contract for frontend; stub implementation.
- * Will be replaced by real execution flow in Milestone 3.
- */
 class AssignmentController extends Controller
 {
+    public function __construct(
+        private readonly PlanningSnapshotService $planningSnapshotService,
+    ) {}
+
     public function bulk(BulkAssignmentRequest $request, AssignmentBulkService $assignmentBulkService): JsonResponse
     {
         $this->requireCompanyId($request);
@@ -26,9 +32,94 @@ class AssignmentController extends Controller
         return response()->json(['data' => $data]);
     }
 
-    public function myAssignments(): JsonResponse
+    public function destroy(Request $request, int $assignment): JsonResponse
     {
-        $assignments = $this->stubAssignmentsList();
+        $this->requireCompanyId($request);
+
+        $companyId = (int) $request->user()->company_id;
+
+        $model = Assignment::query()
+            ->where('company_id', $companyId)
+            ->whereKey($assignment)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        $model->delete();
+
+        return response()->noContent();
+    }
+
+    public function move(MoveAssignmentRequest $request, int $assignment): JsonResponse
+    {
+        $this->requireCompanyId($request);
+
+        $companyId = (int) $request->user()->company_id;
+
+        $model = Assignment::query()
+            ->where('company_id', $companyId)
+            ->whereKey($assignment)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        $model->load('workModule');
+        $oldPlanningId = $model->workModule?->planning_id;
+
+        $model->work_module_id = (int) $request->validated('work_module_id');
+        $model->save();
+
+        $model->refresh()->load('workModule');
+        $newPlanningId = $model->workModule?->planning_id;
+
+        foreach (array_unique(array_filter([$oldPlanningId, $newPlanningId])) as $planningId) {
+            $planning = Planning::query()->find($planningId);
+            if ($planning !== null) {
+                $this->planningSnapshotService->saveSnapshot($planning);
+            }
+        }
+
+        return response()->json([
+            'data' => [
+                'id' => $model->id,
+                'work_module_id' => $model->work_module_id,
+                'operator_id' => $model->operator_id,
+            ],
+        ]);
+    }
+
+    public function myAssignments(Request $request): JsonResponse
+    {
+        $this->requireCompanyId($request);
+
+        $companyId = (int) $request->user()->company_id;
+
+        $validated = $request->validate([
+            'date' => ['sometimes', 'nullable', 'date'],
+            'operator_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('operators', 'id')->where(function ($query) use ($companyId) {
+                    $query->where('company_id', $companyId)->whereNull('deleted_at');
+                }),
+            ],
+        ]);
+
+        $scheduledDate = isset($validated['date']) && $validated['date'] !== null
+            ? (string) $validated['date']
+            : now()->toDateString();
+
+        $query = Assignment::query()
+            ->where('company_id', $companyId)
+            ->whereDate('scheduled_date', $scheduledDate)
+            ->whereNull('deleted_at')
+            ->with(['task'])
+            ->orderBy('id');
+
+        if (array_key_exists('operator_id', $validated) && $validated['operator_id'] !== null) {
+            $query->where('operator_id', (int) $validated['operator_id']);
+        }
+
+        $assignments = $query->get()->map(fn (Assignment $a) => $this->assignmentListPayload($a))->all();
 
         return response()->json([
             'data' => $assignments,
@@ -36,73 +127,107 @@ class AssignmentController extends Controller
         ]);
     }
 
-    public function show(string $assignmentId): JsonResponse
+    public function show(Request $request, int $assignment): JsonResponse
     {
-        $assignment = $this->stubAssignmentDetail($assignmentId);
+        $this->requireCompanyId($request);
 
-        return response()->json(['data' => $assignment]);
+        $companyId = (int) $request->user()->company_id;
+
+        $model = Assignment::query()
+            ->where('company_id', $companyId)
+            ->whereKey($assignment)
+            ->whereNull('deleted_at')
+            ->with(['task'])
+            ->firstOrFail();
+
+        return response()->json([
+            'data' => $this->assignmentDetailPayload($model),
+        ]);
     }
 
-    public function start(string $assignmentId): JsonResponse
+    public function start(Request $request, int $assignment, AssignmentExecutionService $executionService): JsonResponse
     {
-        $assignment = $this->stubAssignmentDetail($assignmentId);
-        $assignment['status'] = 'in_progress';
-        $assignment['started_at'] = now()->utc()->toIso8601String();
+        $this->requireCompanyId($request);
 
-        return response()->json(['data' => $assignment]);
+        $companyId = (int) $request->user()->company_id;
+
+        $model = Assignment::query()
+            ->where('company_id', $companyId)
+            ->whereKey($assignment)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        $updated = $executionService->start($model);
+
+        $this->snapshotAfterAssignmentStateChange($updated);
+
+        return response()->json([
+            'data' => $this->executionPayload($updated),
+        ]);
     }
 
-    public function complete(string $assignmentId, Request $request): JsonResponse
+    public function complete(Request $request, int $assignment, AssignmentExecutionService $executionService): JsonResponse
     {
-        $assignment = $this->stubAssignmentDetail($assignmentId);
-        $assignment['status'] = 'completed';
-        $assignment['completed_at'] = now()->utc()->toIso8601String();
-        $assignment['observations'] = $request->input('observations');
+        $this->requireCompanyId($request);
 
-        return response()->json(['data' => $assignment]);
-    }
+        $companyId = (int) $request->user()->company_id;
 
-    public function updateStatus(string $assignmentId, Request $request): JsonResponse
-    {
-        $assignment = $this->stubAssignmentDetail($assignmentId);
-        $assignment['status'] = $request->input('status', $assignment['status']);
+        $model = Assignment::query()
+            ->where('company_id', $companyId)
+            ->whereKey($assignment)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
 
-        return response()->json(['data' => $assignment]);
+        $updated = $executionService->complete($model);
+
+        $this->snapshotAfterAssignmentStateChange($updated);
+
+        return response()->json([
+            'data' => $this->executionPayload($updated),
+        ]);
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<string, mixed>
      */
-    private function stubAssignmentsList(): array
+    private function assignmentListPayload(Assignment $assignment): array
     {
         return [
-            [
-                'id' => 'assignment-stub-1',
-                'scheduled_date' => now()->toDateString(),
-                'status' => 'pending',
-                'task_name' => 'a. Barrido',
-                'location_name' => 'Edificio de oficinas Planner',
-                'area_name' => 'PB - Hall',
-            ],
+            'id' => $assignment->id,
+            'scheduled_date' => $assignment->scheduled_date->format('Y-m-d'),
+            'status' => $assignment->status,
+            'task_name' => $assignment->task?->name ?? '',
+            'location_name' => null,
+            'area_name' => null,
+            'description' => $assignment->task?->description,
+            'estimated_time' => null,
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function stubAssignmentDetail(string $assignmentId): array
+    private function assignmentDetailPayload(Assignment $assignment): array
     {
-        return [
-            'id' => $assignmentId,
-            'scheduled_date' => now()->toDateString(),
-            'status' => 'pending',
-            'started_at' => null,
-            'completed_at' => null,
-            'task_name' => 'a. Barrido',
-            'location_name' => 'Edificio de oficinas Planner',
-            'area_name' => 'PB - Hall',
+        return array_merge($this->assignmentListPayload($assignment), [
+            'started_at' => $assignment->started_at?->toIso8601String(),
+            'completed_at' => $assignment->completed_at?->toIso8601String(),
             'observations' => null,
-        ];
+        ]);
+    }
+
+    /**
+     * Best-effort: persist planning snapshot in Mongo when the assignment belongs to a planning-linked work module.
+     */
+    private function snapshotAfterAssignmentStateChange(Assignment $assignment): void
+    {
+        try {
+            $assignment->loadMissing('workModule');
+            if ($assignment->workModule !== null) {
+                $this->planningSnapshotService->saveSnapshotIfWorkModuleLinked($assignment->workModule);
+            }
+        } catch (\Throwable) {
+        }
     }
 
     private function requireCompanyId(Request $request): void
@@ -115,5 +240,18 @@ class AssignmentController extends Controller
                 ],
             ], 403));
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function executionPayload(Assignment $assignment): array
+    {
+        return [
+            'id' => $assignment->id,
+            'status' => $assignment->status,
+            'started_at' => $assignment->started_at?->toIso8601String(),
+            'completed_at' => $assignment->completed_at?->toIso8601String(),
+        ];
     }
 }

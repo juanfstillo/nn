@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use App\Models\Operator;
+use App\Models\WorkModule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\Rule;
+
+class StoreWorkModuleAssignmentRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        $user = $this->user();
+        if ($user?->company_id === null) {
+            return false;
+        }
+
+        return WorkModule::query()
+            ->forCompany((int) $user->company_id)
+            ->whereKey((int) $this->route('work_module'))
+            ->exists();
+    }
+
+    protected function failedAuthorization(): void
+    {
+        if ($this->user()?->company_id === null) {
+            throw new HttpResponseException(response()->json([
+                'error' => [
+                    'code' => 'COMPANY_REQUIRED',
+                    'message' => 'Authenticated user has no company assigned.',
+                ],
+            ], 403));
+        }
+
+        throw new HttpResponseException(response()->json([
+            'error' => [
+                'code' => 'NOT_FOUND',
+                'message' => 'Work module not found.',
+            ],
+        ], 404));
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $user = $this->user();
+        if ($user?->company_id === null) {
+            return;
+        }
+
+        $module = WorkModule::query()
+            ->forCompany((int) $user->company_id)
+            ->whereKey((int) $this->route('work_module'))
+            ->with('planning')
+            ->first();
+
+        if ($module?->planning?->operator_id !== null && ! $this->filled('operator_id')) {
+            $this->merge(['operator_id' => $module->planning->operator_id]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $companyId = $this->user()?->company_id;
+
+        return [
+            'task_id' => [
+                'required',
+                'integer',
+                Rule::exists('sub_tasks', 'id')->where(function ($query) use ($companyId) {
+                    return $query
+                        ->whereNull('deleted_at')
+                        ->whereExists(function ($sub) use ($companyId) {
+                            $sub->selectRaw('1')
+                                ->from('plan_items')
+                                ->join('work_plans', 'work_plans.id', '=', 'plan_items.work_plan_id')
+                                ->whereColumn('plan_items.sub_task_id', 'sub_tasks.id')
+                                ->where('work_plans.company_id', $companyId)
+                                ->whereNull('plan_items.deleted_at')
+                                ->whereNull('work_plans.deleted_at');
+                        });
+                }),
+            ],
+            'operator_id' => [
+                'required',
+                'integer',
+                Rule::exists('operators', 'id')->where(function ($query) use ($companyId) {
+                    return $query
+                        ->where('company_id', $companyId)
+                        ->where('status', Operator::STATUS_ACTIVE)
+                        ->whereNull('deleted_at');
+                }),
+            ],
+        ];
+    }
+}

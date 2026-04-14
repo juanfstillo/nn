@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreWorkModuleAssignmentRequest;
 use App\Http\Requests\StoreWorkModuleRequest;
 use App\Http\Requests\UpdateWorkModuleRequest;
 use App\Http\Resources\WorkModuleResource;
+use App\Services\AssignmentService;
 use App\Services\WorkModuleService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +19,7 @@ final class WorkModuleController extends Controller
 {
     public function __construct(
         private readonly WorkModuleService $workModuleService,
+        private readonly AssignmentService $assignmentService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -67,6 +70,27 @@ final class WorkModuleController extends Controller
         $this->workModuleService->delete($work_module);
 
         return response()->noContent();
+    }
+
+    public function addAssignment(StoreWorkModuleAssignmentRequest $request, int $work_module): JsonResponse
+    {
+        $this->requireCompanyId($request);
+
+        $module = $this->workModuleService->findForTenantOrFail($work_module);
+        $assignment = $this->assignmentService->createForWorkModule($module, $request->validated());
+
+        return response()->json([
+            'data' => [
+                'id' => $assignment->id,
+                'company_id' => $assignment->company_id,
+                'work_module_id' => $assignment->work_module_id,
+                'task_id' => $assignment->task_id,
+                'scheduled_date' => $assignment->scheduled_date?->format('Y-m-d'),
+                'operator_id' => $assignment->operator_id,
+                'created_at' => $assignment->created_at?->toIso8601String(),
+                'updated_at' => $assignment->updated_at?->toIso8601String(),
+            ],
+        ], 201);
     }
 
     private function requireCompanyId(Request $request): int

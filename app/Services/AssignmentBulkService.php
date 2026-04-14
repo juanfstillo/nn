@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Assignment;
 use App\Models\Operator;
+use App\Models\Planning;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\WorkModule;
@@ -18,6 +19,10 @@ use Illuminate\Validation\ValidationException;
 
 class AssignmentBulkService
 {
+    public function __construct(
+        private readonly PlanningSnapshotService $planningSnapshotService,
+    ) {}
+
     /**
      * @param  array{date_from: string, date_to: string, assignments: array<int, array<string, mixed>>}  $payload
      * @return array{processed: int, created: int, updated: int, deleted: int}
@@ -30,7 +35,7 @@ class AssignmentBulkService
         /** @var array<int, array<string, mixed>> $rows */
         $rows = $payload['assignments'];
 
-        return DB::transaction(function () use ($companyId, $rangeStart, $rangeEnd, $rows) {
+        $result = DB::transaction(function () use ($companyId, $rangeStart, $rangeEnd, $rows) {
             $this->validateRows($companyId, $rows, $rangeStart, $rangeEnd);
 
             /** @var EloquentCollection<int, Assignment> $existing */
@@ -132,6 +137,10 @@ class AssignmentBulkService
                 'deleted' => $deleted,
             ];
         });
+
+        $this->planningSnapshotService->saveSnapshotsAfterBulkSync($companyId, $rangeStart, $rangeEnd);
+
+        return $result;
     }
 
     /**
@@ -163,6 +172,7 @@ class AssignmentBulkService
                 ->where('company_id', $companyId)
                 ->whereIn('id', $moduleIds)
                 ->whereNull('deleted_at')
+                ->with('planning')
                 ->get()
                 ->keyBy('id');
 
@@ -227,6 +237,17 @@ class AssignmentBulkService
                     throw ValidationException::withMessages([
                         "assignments.$i.work_module_id" => ['Work module scheduled_date must match assignment scheduled_date.'],
                     ]);
+                }
+                if ($module->planning_id !== null) {
+                    $planning = $module->planning;
+                    if ($planning instanceof Planning) {
+                        if ($scheduledDate < $planning->date_from->format('Y-m-d')
+                            || $scheduledDate > $planning->date_to->format('Y-m-d')) {
+                            throw ValidationException::withMessages([
+                                "assignments.$i.work_module_id" => ['Assignment date must fall within the work module planning date range.'],
+                            ]);
+                        }
+                    }
                 }
             }
 
