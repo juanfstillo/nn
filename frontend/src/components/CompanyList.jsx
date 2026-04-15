@@ -16,14 +16,21 @@ export const CompanyList = () => {
   const [loadingAreas, setLoadingAreas] = useState(false);
   const [areaError, setAreaError] = useState(null);
 
-  // 1. Cargar empresas reales mediante apiClient
+  // 1. Cargar empresas reales (Endpoint: GET /companies)
   useEffect(() => {
     const fetchCompanies = async () => {
       try {
         setLoading(true);
-        const response = await apiClient.get('/companies');
-        // El interceptor de apiClient ya nos devuelve response.data o la data directa
-        setCompanies(response.data || response); 
+        const res = await apiClient.get('/companies');
+        
+        // Extracción segura cubriendo todos los envoltorios posibles de Laravel
+        let dataList = [];
+        if (Array.isArray(res)) dataList = res;
+        else if (Array.isArray(res.data)) dataList = res.data;
+        else if (Array.isArray(res.data?.data)) dataList = res.data.data;
+        else if (res.id) dataList = [res]; // Por si devuelve un objeto único
+        
+        setCompanies(dataList); 
       } catch (err) {
         setError(err.message || 'Error al conectar con el servidor');
       } finally {
@@ -33,7 +40,7 @@ export const CompanyList = () => {
     fetchCompanies();
   }, []);
 
-  // 2. Cargar locaciones
+  // 2. Cargar locaciones (Endpoint: GET /companies/{id}/locations)
   useEffect(() => {
     if (!selectedCompany) {
       setLocations([]);
@@ -46,8 +53,14 @@ export const CompanyList = () => {
         setLoadingLocations(true);
         setLocationError(null);
         setSelectedLocation(null); 
-        const response = await apiClient.get(`/companies/${selectedCompany.id}/locations`);
-        setLocations(response.data || response); 
+        const res = await apiClient.get(`/companies/${selectedCompany.id}/locations`);
+        
+        let dataList = [];
+        if (Array.isArray(res)) dataList = res;
+        else if (Array.isArray(res.data)) dataList = res.data;
+        else if (Array.isArray(res.data?.data)) dataList = res.data.data;
+
+        setLocations(dataList); 
       } catch (err) {
         setLocationError(err.message || 'Error al obtener locaciones');
       } finally {
@@ -57,7 +70,7 @@ export const CompanyList = () => {
     fetchLocations();
   }, [selectedCompany]);
 
-  // 3. Cargar áreas
+  // 3. Cargar áreas (Endpoint: GET /locations/{id}/areas)
   useEffect(() => {
     if (!selectedLocation) {
       setAreas([]);
@@ -68,8 +81,14 @@ export const CompanyList = () => {
       try {
         setLoadingAreas(true);
         setAreaError(null);
-        const response = await apiClient.get(`/locations/${selectedLocation.id}/areas`);
-        setAreas(response.data || response); 
+        const res = await apiClient.get(`/locations/${selectedLocation.id}/areas`);
+        
+        let dataList = [];
+        if (Array.isArray(res)) dataList = res;
+        else if (Array.isArray(res.data)) dataList = res.data;
+        else if (Array.isArray(res.data?.data)) dataList = res.data.data;
+
+        setAreas(dataList); 
       } catch (err) {
         setAreaError(err.message || 'Error al obtener las áreas');
       } finally {
@@ -119,7 +138,7 @@ export const CompanyList = () => {
                 companies.map((company) => (
                   <tr key={company.id} className="ck-tr">
                     <td className="ck-td-secondary text-xs">{company.id}</td>
-                    <td className="ck-td-primary">{company.name}</td>
+                    <td className="ck-td-primary">{company.name || company.external_name || 'Empresa sin nombre'}</td>
                     <td className="ck-td">
                       <span className="px-3 py-1 bg-green-100 text-green-800 rounded-md text-xs font-bold uppercase tracking-wide">Activa</span>
                     </td>
@@ -161,7 +180,7 @@ export const CompanyList = () => {
                   {selectedLocation ? 'Áreas de Locación' : 'Locaciones Asociadas'}
                 </h3>
                 <p className="text-sm text-gray-500 mt-1">
-                  Empresa: <span className="font-bold text-gestiona-green-dark">{selectedCompany.name}</span>
+                  Empresa: <span className="font-bold text-gestiona-green-dark">{selectedCompany.name || selectedCompany.external_name}</span>
                   {selectedLocation && (
                     <>
                       <span className="mx-2">/</span>
