@@ -14,13 +14,10 @@ const apiClient = axios.create({
 });
 
 // --- INTERCEPTOR DE PETICIONES (REQUEST) ---
-// Se ejecuta ANTES de que la petición salga hacia el servidor
 apiClient.interceptors.request.use(
   (config) => {
-    // Buscamos el token en la bóveda del navegador
     const token = localStorage.getItem('auth_token');
     
-    // Si existe, lo agregamos al encabezado Authorization
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -31,20 +28,15 @@ apiClient.interceptors.request.use(
 );
 
 // --- INTERCEPTOR DE RESPUESTAS (RESPONSE) ---
-// Se ejecuta CUANDO VUELVE la respuesta del servidor
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
     
-    // Si el servidor nos devuelve un 401 (No Autorizado), 
-    // significa que el token expiró o es inválido. Lo limpiamos por seguridad.
     if (error.response?.status === 401) {
       localStorage.removeItem('auth_token');
-      // Opcional: Podrías forzar una redirección al login aquí si usas React Router
-      // window.location.href = '/';
     }
 
-    // Formateo de errores de nuestra API
+    // 1. Formateo de errores ESTÁNDAR de nuestra API (los que usan el sobre 'error')
     if (error.response?.data?.error) {
       const backendError = error.response.data.error;
       return Promise.reject({
@@ -55,7 +47,18 @@ apiClient.interceptors.response.use(
       });
     }
 
-    // Error genérico de red (si el servidor está caído o hay error 500)
+    // 2. NUEVO: Formateo de errores del IMPORTADOR (usan 'errors' directo)
+    // Esto es lo que permite que PlanImport.jsx lea el motivo real del rechazo
+    if (error.response?.data?.errors || error.response?.data?.schema_version) {
+      return Promise.reject({
+        code: 'IMPORT_ERROR',
+        message: error.response.data.message || 'Validation error',
+        errors: error.response.data.errors || [], 
+        status: error.response.status,
+      });
+    }
+
+    // 3. Error genérico de red 
     return Promise.reject({
       code: 'NETWORK_ERROR',
       message: 'Could not reach the server.',

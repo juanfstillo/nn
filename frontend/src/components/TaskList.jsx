@@ -1,138 +1,155 @@
 import { useEffect, useState } from 'react';
+import apiClient from '../services/apiClient';
 
 export const TaskList = () => {
+  const [plannings, setPlannings] = useState([]);
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [tasks, setTasks] = useState([]);
+  
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
-  // --- NUEVOS ESTADOS PARA EL DETALLE INDIVIDUAL ---
-  const [selectedTaskId, setSelectedTaskId] = useState(null); // Guardamos solo el ID al hacer clic
-  const [taskDetail, setTaskDetail] = useState(null);         // Aquí guardaremos la data fresca del backend
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [detailError, setDetailError] = useState(null);
+  // Estados para el modal de detalle
+  const [selectedTask, setSelectedTask] = useState(null);
 
-  const documentId = 'doc-12345'; // Fixture base
-
-  // 1. Cargar la lista general de tareas al entrar a la pantalla
+  // 1. OBTENER LISTADO DE PLANES (Checklist Punto 3)
   useEffect(() => {
-    const fetchTasks = async () => {
+    const fetchInitialData = async () => {
       try {
         setLoading(true);
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/planner/documents/${documentId}/tasks`);
-        if (!response.ok) throw new Error('Error al conectar con la API');
-        const json = await response.json();
-        setTasks(json.data || json); 
+        const res = await apiClient.get('/plannings');
+        const list = res.data?.data || res.data || [];
+        setPlannings(list);
+
+        // Si hay planes, seleccionamos el más reciente por defecto
+        if (list.length > 0) {
+          setSelectedPlanId(list[list.length - 1].id);
+        }
       } catch (err) {
-        setError(err.message);
+        setError("No se pudieron cargar las planificaciones.");
       } finally {
         setLoading(false);
       }
     };
-    fetchTasks();
+    fetchInitialData();
   }, []);
 
-  // 2. NUEVO EFECTO: Buscar el detalle específico cuando se abre el modal
+  // 2. CARGAR VISTA RICA DEL PLAN SELECCIONADO (Checklist Punto 4)
   useEffect(() => {
-    if (!selectedTaskId) {
-      setTaskDetail(null);
-      return;
-    }
+    if (!selectedPlanId) return;
 
-    const fetchTaskDetail = async () => {
+    const fetchPlanDetail = async () => {
       try {
-        setLoadingDetail(true);
-        setDetailError(null);
-        // Le pegamos al endpoint individual que dicta el manual
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/planner/documents/${documentId}/tasks/${selectedTaskId}`);
-        
-        if (!response.ok) throw new Error('Error al obtener los detalles de la tarea');
-        
-        const json = await response.json();
-        setTaskDetail(json.data || json);
+        setLoading(true);
+        // GET /api/plannings/{id}/full trae el árbol completo con módulos y asignaciones
+        const res = await apiClient.get(`/plannings/${selectedPlanId}/full`);
+        const fullData = res.data?.data || res.data || {};
+
+        // Aplanamos: de módulos -> asignaciones
+        const allAssignments = [];
+        if (fullData.work_modules) {
+          fullData.work_modules.forEach(module => {
+            if (module.assignments) {
+              module.assignments.forEach(assign => {
+                allAssignments.push({
+                  ...assign,
+                  // Guardamos datos del módulo por si los necesitamos
+                  scheduled_date: module.scheduled_date,
+                  duration: module.duration_hours
+                });
+              });
+            }
+          });
+        }
+        setTasks(allAssignments);
       } catch (err) {
-        setDetailError(err.message);
+        setError("Error al obtener el detalle del plan operativo.");
       } finally {
-        setLoadingDetail(false);
+        setLoading(false);
       }
     };
+    fetchPlanDetail();
+  }, [selectedPlanId]);
 
-    fetchTaskDetail();
-  }, [selectedTaskId]);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64 text-gestiona-dark font-bold animate-pulse text-xl">
-        Cargando tareas de limpieza...
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="p-6 bg-red-50 border-l-4 border-gestiona-red text-gestiona-red rounded-md shadow-sm">
-        <strong className="block mb-1 text-lg">Error de conexión</strong>
-        {error}
-      </div>
-    );
+  if (loading && plannings.length === 0) {
+    return <div className="p-20 text-center animate-pulse font-bold text-gray-400">Sincronizando con el servidor...</div>;
   }
 
   return (
-    <>
-      {/* --- TABLA PRINCIPAL --- */}
+    <div className="space-y-6">
+      {/* Selector de Planificación Activa */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+        <div>
+          <h2 className="text-xl font-black text-gestiona-dark">Dashboard Operativo</h2>
+          <p className="text-xs text-gray-500">Gestión de asignaciones por semana</p>
+        </div>
+        
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          <label className="text-xs font-bold text-gray-400 uppercase">Plan Actual:</label>
+          <select 
+            value={selectedPlanId || ''} 
+            onChange={(e) => setSelectedPlanId(e.target.value)}
+            className="flex-1 md:w-64 p-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-bold focus:ring-2 focus:ring-gestiona-green outline-none"
+          >
+            {plannings.length === 0 && <option>No hay planes creados</option>}
+            {plannings.map(p => (
+              <option key={p.id} value={p.id}>{p.name} ({p.date_from})</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Tabla de Asignaciones Reales */}
       <div className="ck-table-wrapper">
         <div className="ck-table-header">
-          <h2 className="ck-table-title">Plan de Tareas</h2>
-          <div className="flex items-center gap-3">
-            <span className="px-4 py-1.5 bg-gestiona-green text-gestiona-dark text-sm font-bold rounded-full shadow-sm">
-              Total Registros: {tasks.length}
-            </span>
-          </div>
+          <h2 className="ck-table-title">Asignaciones del Plan</h2>
+          <span className="px-3 py-1 bg-gestiona-green text-gestiona-dark rounded-full text-xs font-black">
+            {tasks.length} TAREAS
+          </span>
         </div>
 
         <div className="ck-table-scroll">
           <table className="ck-table">
             <thead className="ck-thead">
               <tr>
-                <th scope="col" className="ck-th">Tarea</th>
-                <th scope="col" className="ck-th">Sector / Subsector</th>
-                <th scope="col" className="ck-th">Superficie</th>
-                <th scope="col" className="ck-th">Intensidad</th>
-                <th scope="col" className="ck-th text-center">Acciones</th>
+                <th className="ck-th">Tarea</th>
+                <th className="ck-th">Fecha Prog.</th>
+                <th className="ck-th">Estado</th>
+                <th className="ck-th text-center">Acciones</th>
               </tr>
             </thead>
             <tbody className="ck-tbody">
-              {tasks.map((task) => (
-                <tr key={task.planner_task_id || task.id} className="ck-tr">
-                  <td className="ck-td-primary">{task.name}</td>
-                  <td className="ck-td-secondary">{task.subsector_name || 'PB - Hall'}</td>
-                  {/* Ajustamos a los nombres de campos de la API */}
-                  <td className="ck-td-secondary">{task.surface_size || '0'} m²</td>
+              {tasks.map((item) => (
+                <tr key={item.id} className="ck-tr">
+                  <td className="ck-td-primary">
+                    <div className="font-bold">{item.task_name}</div>
+                    <div className="text-[10px] text-gray-400 uppercase">{item.location_name} / {item.area_name}</div>
+                  </td>
+                  <td className="ck-td-secondary font-mono">{item.scheduled_date}</td>
                   <td className="ck-td">
-                    <span className="px-3 py-1 bg-gestiona-green/20 text-gestiona-dark rounded-md text-xs font-bold uppercase tracking-wide">
-                      {task.intensity || 'MEDIA'}
+                    <span className={`px-2 py-1 rounded text-[10px] font-black uppercase ${
+                      item.status === 'completed' ? 'bg-green-100 text-green-700' : 
+                      item.status === 'in_progress' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {item.status}
                     </span>
                   </td>
                   <td className="ck-td-actions">
-                    {/* Al hacer clic, solo guardamos el ID para disparar el useEffect */}
                     <button 
-                      onClick={() => setSelectedTaskId(task.planner_task_id || task.id)}
-                      className="px-3 py-1.5 bg-gestiona-dark text-white text-xs font-bold rounded hover:bg-gestiona-neutral transition-colors flex items-center justify-center gap-2 mx-auto"
-                      title="Ver Detalle"
+                      onClick={() => setSelectedTask(item)}
+                      className="p-2 bg-gestiona-dark text-white rounded hover:bg-black transition-colors mx-auto flex"
                     >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                      Ver
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                     </button>
                   </td>
                 </tr>
               ))}
-              
-              {tasks.length === 0 && (
+              {tasks.length === 0 && !loading && (
                 <tr>
-                  <td colSpan="5" className="ck-td-empty">
-                    No hay tareas programadas.
+                  <td colSpan="4" className="py-20 text-center text-gray-400 italic">
+                    Este plan no tiene tareas asignadas todavía. 
+                    <br /> 
+                    Usa el módulo de "Rutinas" o "Tetris" para poblarlo.
                   </td>
                 </tr>
               )}
@@ -141,115 +158,38 @@ export const TaskList = () => {
         </div>
       </div>
 
-      {/* --- MODAL DE DETALLE INDIVIDUAL --- */}
-      {selectedTaskId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gestiona-dark/80 backdrop-blur-sm transition-opacity">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
-            
-            {/* Cabecera del Modal */}
-            <div className="flex justify-between items-center p-6 border-b border-gray-200 bg-white">
-              <div>
-                <h3 className="text-2xl font-bold text-gestiona-dark">Detalle de la Tarea</h3>
-                <p className="text-sm text-gray-500 mt-1 font-medium">ID de Referencia: #{selectedTaskId}</p>
-              </div>
-              <button
-                onClick={() => setSelectedTaskId(null)}
-                className="text-gray-400 hover:text-gestiona-red transition-colors p-2 rounded-full hover:bg-red-50"
-              >
+      {/* MODAL DETALLE (Basado en el Snapshot del Plan) */}
+      {selectedTask && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gestiona-dark/80 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-fade-in-up">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+              <h3 className="text-xl font-bold">Ficha de Asignación #{selectedTask.id}</h3>
+              <button onClick={() => setSelectedTask(null)} className="text-gray-400 hover:text-red-500">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
-
-            {/* Contenido Dinámico del Modal */}
-            <div className="p-6 overflow-y-auto bg-gray-50/30 flex-1">
-              
-              {loadingDetail ? (
-                // Pantalla de Carga (Skeleton/Spinner) mientras viaja la petición
-                <div className="py-20 flex flex-col items-center justify-center text-gray-400 animate-pulse">
-                  <svg className="w-12 h-12 mb-4 animate-spin text-gestiona-green" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  <p className="font-bold text-lg">Descargando especificaciones...</p>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 bg-gray-50 rounded">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase">Tarea</p>
+                  <p className="font-bold">{selectedTask.task_name}</p>
                 </div>
-              ) : detailError ? (
-                // Error si falla la petición individual
-                <div className="p-4 bg-red-50 text-gestiona-red rounded-lg border border-red-200 text-center py-10">
-                  <p className="font-bold text-lg">No se pudo cargar el detalle</p>
-                  <p className="text-sm mt-2">{detailError}</p>
+                <div className="p-3 bg-gray-50 rounded">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase">Estado Actual</p>
+                  <p className="font-bold text-gestiona-green-dark uppercase">{selectedTask.status}</p>
                 </div>
-              ) : taskDetail ? (
-                // Data renderizada usando los nombres exactos de la API
-                <div className="animate-fade-in">
-                  
-                  {/* Bloque: Sector y Subsector */}
-                  <div className="bg-white p-5 rounded-lg border border-gray-200 mb-6 shadow-sm">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Sector</p>
-                        <p className="font-bold text-gestiona-dark text-lg">{taskDetail.sector_name || 'Edificio Principal'}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">SubSector</p>
-                        <p className="font-bold text-gestiona-dark text-lg">{taskDetail.subsector_name || 'Área General'}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Bloque: Especificaciones de Tarea */}
-                  <div className="bg-white p-5 rounded-lg border border-gray-200 shadow-sm">
-                    <h4 className="text-base font-bold text-gestiona-dark border-b border-gray-100 pb-3 mb-4 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-gestiona-green"></span>
-                      Especificaciones: <span className="text-gestiona-green-dark ml-1">{taskDetail.name}</span>
-                    </h4>
-                    
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                      <div className="col-span-2 md:col-span-1">
-                        <p className="text-xs text-gray-500 mb-1 font-bold uppercase">Superficie a tratar</p>
-                        <p className="font-medium text-sm text-gray-800">
-                          {taskDetail.surface || 'Pisos generales'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 mb-1 font-bold uppercase">Metros Cuadrados</p>
-                        <p className="font-bold text-xl text-gestiona-dark">
-                          {taskDetail.surface_size || '0'} <span className="text-sm font-normal text-gray-500">m²</span>
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 mb-1 font-bold uppercase">Tpo. Estimado</p>
-                        <p className="font-bold text-xl text-gestiona-dark">
-                          {taskDetail.estimated_seconds ? Math.round(taskDetail.estimated_seconds / 60) : '0'} <span className="text-sm font-normal text-gray-500">min</span>
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 mb-1 font-bold uppercase">Frecuencia (Ref)</p>
-                        <span className="px-3 py-1.5 bg-gray-100 text-gestiona-dark rounded-md text-sm font-bold tracking-wide border border-gray-200 inline-block mt-1">
-                          {taskDetail.frequency_code || 'N/A'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
+              </div>
+              <div className="p-3 bg-gray-50 rounded">
+                <p className="text-[10px] font-bold text-gray-400 uppercase">Descripción / Observaciones</p>
+                <p className="text-sm">{selectedTask.description || 'Sin descripción técnica adicional.'}</p>
+              </div>
             </div>
-
-            {/* Footer del Modal */}
-            <div className="p-5 border-t border-gray-200 bg-white flex justify-end gap-3">
-              <button
-                onClick={() => setSelectedTaskId(null)}
-                className="px-6 py-2.5 bg-white text-gray-700 font-bold rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
-              >
-                Cerrar
-              </button>
-              <button className="px-6 py-2.5 bg-gestiona-dark text-white font-bold rounded-lg hover:bg-gestiona-neutral transition-colors shadow-md flex items-center gap-2">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                Editar Tarea
-              </button>
+            <div className="p-4 bg-gray-50 border-t flex justify-end">
+              <button onClick={() => setSelectedTask(null)} className="px-6 py-2 bg-gestiona-dark text-white font-bold rounded-lg">Cerrar</button>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };

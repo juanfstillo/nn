@@ -17,49 +17,67 @@ export const PlanImport = () => {
   const [importSuccessMessage, setImportSuccessMessage] = useState(null);
 
   const executeStep = async (endpoint, setter) => {
-    try {
-      setLoading(true);
-      setHttpError(null);
-      setImportSuccessMessage(null);
-      
-      const parsedPayload = JSON.parse(jsonInput);
-      const idempotencyKey = crypto.randomUUID();
+      try {
+        setLoading(true);
+        setHttpError(null);
+        setImportSuccessMessage(null);
+        
+        const parsedPayload = JSON.parse(jsonInput);
+        
+        // El backend pide una llave de idempotencia única por intento [cite: 167, 247]
+        const idempotencyKey = crypto.randomUUID();
 
-      // --- CORRECCIÓN DE RUTA SEGÚN MILESTONE 2 ---
-      // Los previews usan /planner/ pero la importación real usa /plans/
-      const url = endpoint === 'import' ? '/plans/import' : `/planner/${endpoint}`;
+        // Las rutas de previsualización usan /planner/ y la de confirmación usa /plans/ [cite: 56, 160]
+        const url = endpoint === 'import' ? '/plans/import' : `/planner/${endpoint}`;
 
-      const response = await apiClient.post(url, parsedPayload, {
-        headers: { 
-          'Idempotency-Key': idempotencyKey 
+        const response = await apiClient.post(url, parsedPayload, {
+          headers: { 
+            'Idempotency-Key': idempotencyKey 
+          }
+        });
+
+        if (typeof setter === 'string') {
+          setImportSuccessMessage(setter);
+        } else {
+          setter(response.data || response);
         }
-      });
 
-      if (typeof setter === 'string') {
-        setImportSuccessMessage(setter);
-      } else {
-        setter(response.data || response);
-      }
+      } catch (err) {
+        if (err instanceof SyntaxError) {
+          setHttpError('El texto ingresado no es un JSON válido.');
+          return;
+        }
 
-    } catch (err) {
-      if (err instanceof SyntaxError) {
-        setHttpError('El texto ingresado no es un JSON válido.');
-        return;
+        // --- MEJORA: PROCESAMIENTO DE ERRORES 422 (VALIDACIÓN/NORMALIZACIÓN) ---
+        if (err.status === 422) {
+          // Los errores de importación usan una estructura plana: { message, errors: [] } [cite: 248]
+          // Si el apiClient no capturó el sobre .error, buscamos los campos directos
+          const backendMessage = err.message || 'Error de validación';
+          const detailList = err.errors || err.details?.errors || [];
+          
+          if (detailList.length > 0) {
+            const details = detailList
+              .map(e => `${e.message} (Motivo: ${e.keyword})`)
+              .join(' | ');
+            setHttpError(`Error 422: ${backendMessage}. Detalles: ${details}`);
+          } else {
+            setHttpError(`Error 422: ${backendMessage}.`);
+          }
+        } 
+        else if (err.status === 409) {
+          setHttpError('Conflicto (409): Este plan ya fue procesado anteriormente con esta misma llave de idempotencia[cite: 204].');
+        } 
+        else if (err.status === 401) {
+          setHttpError('No autorizado (401): Tu sesión ha expirado.');
+        } 
+        else {
+          setHttpError(err.message || 'Ocurrió un error de conexión con el servidor.');
+        }
+        
+        console.error("Detalle técnico del error:", err);
+      } finally {
+        setLoading(false);
       }
-
-      // Atajamos errores específicos del Milestone 2 [cite: 167]
-      if (err.status === 409) {
-        setHttpError('Conflicto (409): Este plan ya fue procesado anteriormente. Llave de idempotencia duplicada.');
-      } else if (err.status === 422) {
-        setHttpError('Error de Validación (422): El formato del JSON no coincide con la estructura requerida.');
-      } else if (err.status === 401) {
-        setHttpError('No autorizado (401): Tu sesión ha expirado.');
-      } else {
-        setHttpError(err.message || 'Ocurrió un error de conexión con el servidor.');
-      }
-    } finally {
-      setLoading(false);
-    }
   };
 
   const resetFlow = () => {
