@@ -14,6 +14,7 @@ use App\Services\WorkModuleService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 final class WorkModuleController extends Controller
 {
@@ -63,7 +64,7 @@ final class WorkModuleController extends Controller
         return (new WorkModuleResource($module))->response();
     }
 
-    public function destroy(Request $request, int $work_module): JsonResponse
+    public function destroy(Request $request, int $work_module): Response
     {
         $this->requireCompanyId($request);
 

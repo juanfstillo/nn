@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react'; // <-- 1. NUEVO: Importar useEffect
 import { Layout } from './components/Layout';
 import { TaskList } from './components/TaskList';
 import { CompanyList } from './components/CompanyList';
@@ -13,7 +13,26 @@ import { Tetris } from './components/Tetris';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true); // <-- 2. NUEVO: Estado de carga
   const [currentView, setCurrentView] = useState('dashboard');
+
+  // <-- 3. NUEVO: Efecto que revisa la caja fuerte (localStorage) apenas arranca la app
+  useEffect(() => {
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      setIsAuthenticated(true);
+    }
+    setIsCheckingAuth(false); // Ya revisó, sacamos la pantalla de carga
+  }, []);
+
+  // <-- 4. NUEVO: Pantalla de espera para que no parpadee el Login por medio segundo
+  if (isCheckingAuth) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-gray-50">
+        <div className="text-gestiona-green font-bold text-xl animate-pulse">Cargando sesión...</div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <Login onLoginSuccess={() => setIsAuthenticated(true)} />;

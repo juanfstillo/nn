@@ -1,18 +1,27 @@
 # CHECK — Cleaning Operations Management Frontend
 
-**CHECK** is a web-based control panel for managing commercial cleaning operations. It enables supervisors and operators to plan, assign, schedule, and track cleaning routines across multiple companies, locations, and areas.
+**CHECK** is a high-reliability web-based control panel for managing commercial cleaning operations. It serves as the orchestration layer for planning, assigning, and tracking cleaning routines across complex organizational hierarchies.
 
-## Tech Stack
+## 🚀 Milestone 2: Hardened Ingestion & Security
 
-| Layer       | Technology          |
-|-------------|---------------------|
-| Framework   | React 19            |
-| Bundler     | Vite 8              |
-| Styling     | Tailwind CSS 3      |
-| HTTP Client | Axios               |
-| Language    | JavaScript (ES Modules) |
+The project has transitioned from a UI prototype to a **production-ready integration layer**. Key achievements in this version:
 
-## Project Structure
+- **Contract-First Ingestion**: Strict validation against backend JSON Schemas.
+- **Stateful Security**: Full integration with **Laravel Sanctum** for Bearer-based authentication.
+- **Deterministic Operations**: Implementation of **Idempotency-Key** logic to prevent data duplication.
+- **Hybrid Persistence**: Front-to-back synchronization with MySQL (Operational) and MongoDB (Audit History).
+
+## 🛠 Tech Stack
+
+| Layer           | Technology                     |
+| :-------------- | :----------------------------- |
+| **Framework**   | React 19                       |
+| **Bundler**     | Vite 8                         |
+| **Styling**     | Tailwind CSS 3                 |
+| **HTTP Client** | Axios (with Interceptors)      |
+| **Auth**        | Laravel Sanctum (Bearer Token) |
+
+## 🏗 Project Structure
 
 ```
 src/
@@ -42,92 +51,49 @@ src/
 └── assets/                # Static assets (images, icons)
 ```
 
-## Component Catalog
+## 🔐 Authentication & Security
 
-### Core
+The application uses **Bearer Token Authentication**.
 
-| Component | File | Description |
-|-----------|------|-------------|
-| **Layout** | `Layout.jsx` | Application shell with a fixed sidebar navigation and a top header bar. Includes a real-time API health indicator that polls the backend every 60 seconds. |
-| **Login** | `Login.jsx` | Authentication screen with email/password form. Styled with the brand green card over a dark, dotted background. |
+- **Login**: `Login.jsx` exchanges credentials for a token via `POST /api/auth/token`.
+- **Persistence**: The token is stored securely and managed by the `apiClient`.
+- **Automatic Injection**: All outgoing requests are intercepted to include the `Authorization: Bearer <token>` header, ensuring seamless access to protected routes.
 
-### Operational Views
+## 📥 Plan Import Pipeline (The "Wizard")
 
-| Component | File | Description |
-|-----------|------|-------------|
-| **TaskList** | `TaskList.jsx` | Displays all tasks for a given planner document. Supports selecting a task to view its full details fetched from the API. |
-| **AssignmentList** | `AssignmentList.jsx` | Operator-facing "My Shift" view showing today's assigned cleaning tasks as cards. Supports start, pause, and complete actions via modal. |
-| **RoutineView** | `RoutineView.jsx` | Dual-panel view showing a routine summary alongside its hierarchical tree structure (sectors → areas → tasks). |
-| **Tetris** | `Tetris.jsx` | Visual weekly scheduling tool ("Operational Dispenser"). Tasks are displayed as draggable blocks that can be placed into day slots within operator work modules (8h/4h). |
+The `PlanImport.jsx` component implements a robust 4-step process to ensure zero-error data ingestion:
 
-### Management Views
+1.  **Validate**: Checks JSON structure against the backend schema.
+2.  **Preview**: Displays a business-level summary (Sectors, Tasks, Contact info).
+3.  **Normalize**: Shows how the data will be mapped into the relational database.
+4.  **Confirm & Import**: Executes the final `POST /api/plans/import`.
 
-| Component | File | Description |
-|-----------|------|-------------|
-| **CompanyList** | `CompanyList.jsx` | Three-level drill-down: Companies → Locations → Areas. Each level fetches data from the API on selection. |
-| **OperatorList** | `OperatorList.jsx` | CRUD interface for managing cleaning operators. Includes a creation form with role and contact fields. |
-| **PlanImport** | `PlanImport.jsx` | Three-step import wizard for ingesting planner JSON: Validate → Preview → Normalize to DB. Each step calls a dedicated API endpoint. |
+### 🛡️ Reliability Features
 
-### Analytics & Configuration
+- **Idempotency**: Every import request includes a unique `Idempotency-Key` (UUID). This allows for safe retries in case of network failure without duplicating records.
+- **Transactional Integrity**: Uses the backend's `DB::transaction` support to ensure that either the whole plan is imported or nothing is, preventing partial/corrupt data.
 
-| Component | File | Description |
-|-----------|------|-------------|
-| **Indicators** | `Indicators.jsx` | Dashboard of SVG gauge charts organized into three sections: Planning, Scheduling & Assignment, and Execution. Filterable by company and period. |
-| **Settings** | `Settings.jsx` | User profile display and password change form with client-side validation. |
 
-## Services
+## 🔌 API Client (`apiClient.js`)
 
-### `apiClient.js`
+Our centralized Axios instance is the brain of the communication layer:
 
-Centralized Axios instance pre-configured with:
+- **Base URL**: Configured via `VITE_API_URL`.
+- **Request Interceptor**: Injects the Bearer Token and common headers.
+- **Response Interceptor**:
+  - Unwraps `{ data, meta }` envelopes.
+  - Normalizes error responses (401 Unauthorized, 409 Conflict, 422 Validation Error).
+  - Provides a global fallback for "Server Unreachable" scenarios.
 
-- **Base URL**: reads from `VITE_API_URL` environment variable, appends `/api`
-- **Headers**: enforces `Content-Type: application/json`
-- **Response interceptor**: unwraps the backend's `{ data, meta }` envelope
-- **Error interceptor**: normalizes backend error envelopes (`{ code, message, details, status }`) and provides a fallback for network errors
+## 🚦 Monitoring & Health
 
-## Utilities
+The `Layout` component provides real-time infrastructure visibility:
 
-### `dateFormatter.js`
+- **Liveness (`/api/health`)**: Confirms the app is up.
+- **Readiness (`/api/ready`)**: A deeper check confirming the backend's connection to **MySQL, MongoDB, and Redis**.
 
-Exports `formatUTCTime(utcString)` — converts ISO 8601 UTC timestamps into the user's local timezone using `Intl.DateTimeFormat` (e.g., `"2026-03-10T13:00:00Z"` → `"10 mar, 10:00"`).
-
-## Environment Variables
-
-Create a `.env` file at the project root:
-
-```env
-# Backend API base URL
-VITE_API_URL=http://204.168.128.144:8088
-
-# Application display name
-VITE_APP_NAME="CHECK"
-
-# Environment (local | staging | production)
-VITE_APP_ENV=production
-```
-
-## Getting Started
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Start the development server
-npm run dev
-
-# 3. Build for production
-npm run build
-```
-
-The development server runs at `http://localhost:5173` by default.
-
-## API Health Check
-
-The `Layout` component polls `GET /api/health` every 60 seconds and displays a status indicator in the header:
-
-| Indicator  | Meaning                   |
-|------------|---------------------------|
-| 🟡 Yellow (pulsing) | Checking connection    |
-| 🟢 Green            | API is healthy         |
-| 🔴 Red              | API is unreachable     |
+| Status          | Color     | Meaning                                               |
+| :-------------- | :-------- | :---------------------------------------------------- |
+| **Healthy**     | 🟢 Green  | All systems operational.                              |
+| **Degraded**    | 🟡 Yellow | App is up, but a dependency (e.g., Mongo) is failing. |
+| **Unreachable** | 🔴 Red    | Backend or Network is down.                           |
