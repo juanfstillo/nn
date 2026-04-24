@@ -141,13 +141,16 @@ export const Tetris = ({ activePlanning, onBack }) => {
     }
   };
 
+  // --- ACÁ OCURRE LA MAGIA DEL CAMBIO DE OPERARIO ---
   const handleAssignOperator = async (moduleId, operatorId) => {
+    // Actualizamos la UI inmediatamente para que sea rápido y fluido
     setModules(prev => prev.map(m => m.id === moduleId ? { ...m, operator_id: parseInt(operatorId) || null } : m));
     try {
+      // Mandamos la petición PATCH al backend
       await apiClient.patch(`/work-modules/${moduleId}`, { operator_id: operatorId ? parseInt(operatorId) : null });
     } catch (err) {
       alert("Error asignando operario al módulo.");
-      fetchData(); 
+      fetchData(); // Si falla, recargamos para volver al estado real de la BD
     }
   };
 
@@ -157,7 +160,6 @@ export const Tetris = ({ activePlanning, onBack }) => {
       await apiClient.post(`/plannings/${activePlanning.id}/work-modules`, {
         scheduled_date: getDateForDayIndex(activePlanning.date_from, creatingMod.dayIndex),
         duration_hours: parseInt(creatingMod.hours),
-        // Forzamos el ID a número entero acá
         operator_id: parseInt(creatingMod.operator_id)
       });
       setCreatingMod(null);
@@ -178,7 +180,6 @@ export const Tetris = ({ activePlanning, onBack }) => {
     }));
   };
 
-  // --- ACÁ METIMOS EL OPERADOR FIJO EN LA FUNCIÓN ---
   const handleDrop = async (e, targetModuleId) => {
     e.preventDefault();
     const brickDataString = e.dataTransfer.getData('application/json');
@@ -186,7 +187,6 @@ export const Tetris = ({ activePlanning, onBack }) => {
     const brick = JSON.parse(brickDataString);
     const target = modules.find(m => m.id === targetModuleId);
 
-    // Priorizamos el operador del módulo, sino el del plan
     const finalOperatorId = target.operator_id || activePlanning.operator_id;
 
     if (!finalOperatorId) {
@@ -209,7 +209,6 @@ export const Tetris = ({ activePlanning, onBack }) => {
     try {
       const res = await apiClient.post(`/work-modules/${targetModuleId}/assignments`, {
         task_id: brick.originalTaskId,
-        // Forzamos a que viaje como entero para que Laravel no lo rechace
         operator_id: parseInt(finalOperatorId)
       });
       
@@ -325,16 +324,38 @@ export const Tetris = ({ activePlanning, onBack }) => {
 
                                 return (
                                 <div key={mod.id} onDragOver={e => e.preventDefault()} onDrop={e => handleDrop(e, mod.id)} className={`bg-white border-2 rounded-2xl shadow-sm overflow-hidden group flex flex-col ${isOverbooked ? 'border-red-400' : 'border-gray-200'}`}>
+                                    
+                                    {/* ENCABEZADO OSCURO: Horas y Minutos */}
                                     <div className={`p-2 flex justify-between items-center text-white ${isOverbooked ? 'bg-red-500' : 'bg-gestiona-dark'}`}>
                                         <div className="flex flex-col w-full pr-2">
-                                            <span className="text-xs font-black uppercase tracking-wider truncate" title={operators.find(o => String(o.id) === String(mod.operator_id))?.name}>
-                                                {operators.find(o => String(o.id) === String(mod.operator_id))?.name.split(' ')[0]}
-                                            </span>
-                                            <span className="text-[9px] font-bold text-white/80">{usedMinutes} / {mod.duration_hours * 60} min</span>
+                                            <span className="text-xs font-black uppercase tracking-wider">Turno {mod.duration_hours}Hs</span>
+                                            <span className="text-[9px] font-bold text-white/80">⏱ {usedMinutes} / {mod.duration_hours * 60} min</span>
                                         </div>
-                                        <button onClick={() => setZoomedModule(mod)} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-white/20 rounded shrink-0"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg></button>
+                                        <button onClick={() => setZoomedModule(mod)} className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-white/20 rounded shrink-0" title="Ver detalle y reordenar">
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                                        </button>
+                                    </div>
+
+                                    {/* BARRA SELECTORA DE OPERARIO INTEGRADAS */}
+                                    <div className="px-2 py-1.5 border-b border-gray-100 bg-blue-50/60 flex items-center shadow-sm">
+                                        <span className="text-[10px] mr-1.5">👤</span>
+                                        <select
+                                            value={mod.operator_id || ''}
+                                            onChange={(e) => handleAssignOperator(mod.id, e.target.value)}
+                                            className="w-full text-[11px] font-black text-blue-700 bg-transparent outline-none cursor-pointer truncate appearance-none hover:text-blue-900 transition-colors"
+                                            title="Cambiar Responsable"
+                                        >
+                                            <option value="" disabled className="text-gray-500 font-normal">-- Elegir Operario --</option>
+                                            {operators.map(op => (
+                                                <option key={op.id} value={op.id} className="text-gray-800 font-bold">
+                                                    {op.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <svg className="w-3 h-3 text-blue-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
                                     </div>
                                     
+                                    {/* CONTENEDOR DE TAREAS */}
                                     <div 
                                         className="p-1.5 flex flex-col gap-1.5 bg-gray-50/50 overflow-y-auto relative"
                                         style={{ minHeight: `${moduleHeightPixels}px` }}
