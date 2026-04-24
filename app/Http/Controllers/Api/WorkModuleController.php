@@ -79,6 +79,7 @@ final class WorkModuleController extends Controller
 
         $module = $this->workModuleService->findForTenantOrFail($work_module);
         $assignment = $this->assignmentService->createForWorkModule($module, $request->validated());
+        $assignment->loadMissing('subTask');
 
         return response()->json([
             'data' => [
@@ -86,6 +87,9 @@ final class WorkModuleController extends Controller
                 'company_id' => $assignment->company_id,
                 'work_module_id' => $assignment->work_module_id,
                 'task_id' => $assignment->task_id,
+                'sub_task_id' => $assignment->sub_task_id,
+                'source' => $assignment->source,
+                'sub_task_name' => $assignment->subTask?->name,
                 'scheduled_date' => $assignment->scheduled_date?->format('Y-m-d'),
                 'operator_id' => $assignment->operator_id,
                 'created_at' => $assignment->created_at?->toIso8601String(),

@@ -13,6 +13,11 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Alta manual de assignments (Tetris): granularidad `sub_tasks` + `source = manual`.
+ * Coexiste con {@see AssignmentBulkService} (tarea padre, `source = bulk`); el campo `source`
+ * acota qué filas puede eliminar el sync masivo.
+ */
 class AssignmentService
 {
     public function __construct(
@@ -21,13 +26,20 @@ class AssignmentService
 
     /**
      * @param  array{task_id: int, operator_id?: int|null}  $data
-     *  task_id: catalog id (sub_task.id); persisted as assignments.task_id (parent tasks.id)
+     *  task_id: id de fila en `sub_tasks` (catálogo operativo); se persiste en assignments.sub_task_id.
+     *  assignments.task_id guarda solo el task padre (denormalizado / compatibilidad).
      */
     public function createForWorkModule(WorkModule $workModule, array $data): Assignment
     {
         $tenantId = $this->tenantCompanyId();
         if ((int) $workModule->company_id !== $tenantId) {
             throw new AuthorizationException('Company scope required.');
+        }
+
+        if (! array_key_exists('task_id', $data) || (int) $data['task_id'] <= 0) {
+            throw ValidationException::withMessages([
+                'task_id' => ['Manual assignments require a sub_task_id.'],
+            ]);
         }
 
         $subTaskId = (int) $data['task_id'];
@@ -42,7 +54,10 @@ class AssignmentService
             })
             ->firstOrFail();
 
-        $parentTask = $subTask->tasks()->whereNull('tasks.deleted_at')->first();
+        $parentTask = $subTask->tasks()
+            ->whereNull('tasks.deleted_at')
+            ->orderBy('tasks.id')
+            ->first();
         if ($parentTask === null) {
             throw ValidationException::withMessages([
                 'task_id' => ['The selected catalog task is not linked to an assignable task.'],
@@ -84,14 +99,14 @@ class AssignmentService
 
         $duplicate = Assignment::query()
             ->where('company_id', $workModule->company_id)
-            ->where('task_id', $parentTaskId)
+            ->where('sub_task_id', $subTaskId)
             ->whereDate('scheduled_date', $scheduledDate)
             ->whereNull('deleted_at')
             ->exists();
 
         if ($duplicate) {
             throw ValidationException::withMessages([
-                'task_id' => ['This task is already assigned for this work module date.'],
+                'task_id' => ['This sub-task is already assigned for this work module date.'],
             ]);
         }
 
@@ -99,6 +114,8 @@ class AssignmentService
             'company_id' => $workModule->company_id,
             'work_module_id' => $workModule->id,
             'task_id' => $parentTaskId,
+            'sub_task_id' => $subTaskId,
+            'source' => Assignment::SOURCE_MANUAL,
             'scheduled_date' => $scheduledDate,
             'operator_id' => $operatorId,
         ]);

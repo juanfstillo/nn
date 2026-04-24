@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Assignment;
 use App\Models\Operator;
 use App\Models\Planning;
 use App\Models\User;
@@ -12,7 +13,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class WorkModuleService
@@ -88,14 +88,13 @@ class WorkModuleService
     {
         $module = $this->findForTenantOrFail($workModuleId);
 
-        DB::transaction(function () use ($module) {
-            DB::table('assignments')
-                ->where('company_id', $module->company_id)
-                ->where('work_module_id', $module->id)
-                ->update(['work_module_id' => null]);
+        if ($module->assignments()->whereNull('deleted_at')->exists()) {
+            throw ValidationException::withMessages([
+                'work_module' => ['Cannot delete a work module while it has active assignments.'],
+            ]);
+        }
 
-            $module->delete();
-        });
+        $module->delete();
     }
 
     public function findForTenantOrFail(int $workModuleId): WorkModule

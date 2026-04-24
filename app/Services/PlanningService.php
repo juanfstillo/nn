@@ -55,6 +55,7 @@ class PlanningService
             'workModules.assignments' => function ($query) {
                 $query->whereNull('deleted_at')->orderBy('id');
             },
+            'workModules.assignments.subTask',
         ]);
 
         $this->assertPlanningGraphConsistent($planning);
@@ -62,6 +63,10 @@ class PlanningService
         return $planning;
     }
 
+    /**
+     * Invariantes del árbol `/full`: assignments activas deben colgar de su módulo y tener operador.
+     * No se eliminan assignments al borrar módulo: {@see WorkModuleService::delete} falla si aún existen.
+     */
     private function assertPlanningGraphConsistent(Planning $planning): void
     {
         foreach ($planning->workModules as $module) {
@@ -201,6 +206,8 @@ class PlanningService
                         'company_id' => $assignment->company_id,
                         'work_module_id' => $newModule->id,
                         'task_id' => $assignment->task_id,
+                        'sub_task_id' => $assignment->sub_task_id,
+                        'source' => $assignment->source ?? Assignment::SOURCE_MANUAL,
                         'operator_id' => $assignment->operator_id,
                         'scheduled_date' => $this->mapDateProportionally(
                             Carbon::parse($assignment->scheduled_date),
