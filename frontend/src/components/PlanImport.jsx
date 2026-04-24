@@ -1,6 +1,19 @@
 import { useState } from 'react';
 import apiClient from '../services/apiClient';
 
+// --- UTILIDAD DE GENERACIÓN DE UUID (Fallback seguro para Frontend) ---
+function generateUUID() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
 export const PlanImport = () => {
   const [jsonInput, setJsonInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,8 +37,8 @@ export const PlanImport = () => {
         
         const parsedPayload = JSON.parse(jsonInput);
         
-        // El backend pide una llave de idempotencia única por intento [cite: 167, 247]
-        const idempotencyKey = crypto.randomUUID();
+        // Generación de UUID segura para el frontend [cite: 167, 247]
+        const idempotencyKey = generateUUID();
 
         // Las rutas de previsualización usan /planner/ y la de confirmación usa /plans/ [cite: 56, 160]
         const url = endpoint === 'import' ? '/plans/import' : `/planner/${endpoint}`;
