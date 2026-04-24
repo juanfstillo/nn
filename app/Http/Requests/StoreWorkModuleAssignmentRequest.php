@@ -10,6 +10,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
+/**
+ * Alta manual de assignment sobre un work module.
+ *
+ * El campo HTTP `task_id` se mantiene por compatibilidad con el frontend; semánticamente es el id
+ * de `sub_tasks` (unidad operativa seleccionable en el calendario / "Tetris").
+ */
 class StoreWorkModuleAssignmentRequest extends FormRequest
 {
     public function authorize(): bool
@@ -70,6 +76,7 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
         $companyId = $this->user()?->company_id;
 
         return [
+            // Catálogo operativo: `sub_tasks.id` (ver docblock de la clase).
             'task_id' => [
                 'required',
                 'integer',

@@ -68,6 +68,17 @@ class BulkAssignmentRequest extends FormRequest
                         ->whereNull('deleted_at');
                 }),
             ],
+            'assignments.*.sub_task_id' => ['prohibited'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'assignments.*.sub_task_id.prohibited' => 'Bulk assignments cannot include a sub_task_id.',
         ];
     }
 

@@ -17,6 +17,15 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Sincronización masiva por rango de fechas (import / ayuda a planificación).
+ *
+ * - **Bulk:** `task_id` = `tasks.id` (padre), `sub_task_id` = null, `source = bulk`. No es el
+ *   modelo Tetris; no debe pisar filas `source = manual`.
+ * - **Manual (Tetris):** {@see AssignmentService} — `sub_task_id` operativo, `source = manual`.
+ * - La columna `source` delimita el borrado al cerrar sync: solo se soft-eliminan asignaciones
+ *   bulk del rango que no entran en el payload actual.
+ */
 class AssignmentBulkService
 {
     public function __construct(
@@ -69,25 +78,38 @@ class AssignmentBulkService
                     }
                     if ((int) $model->task_id !== $taskId || $model->scheduled_date->format('Y-m-d') !== $scheduledDate) {
                         throw ValidationException::withMessages([
-                            'assignments' => ['assignment id does not match task_id / scheduled_date.'],
+                            'assignments' => ['assignment id does not match task_id / scheduled_date (bulk uses parent task_id).'],
+                        ]);
+                    }
+                    if ($model->source !== Assignment::SOURCE_BULK) {
+                        throw ValidationException::withMessages([
+                            'assignment' => ['Bulk sync cannot modify manual assignments.'],
                         ]);
                     }
                     if ($model->trashed()) {
                         $model->restore();
                     }
                     $model->forceFill([
+                        'sub_task_id' => null,
+                        'source' => Assignment::SOURCE_BULK,
                         'operator_id' => $operatorId,
                         'work_module_id' => $workModuleId,
                     ])->save();
                     $updated++;
-                    $byNatural[$taskId.'|'.$scheduledDate] = $model;
+                    $byNatural[$this->naturalKeyForAssignmentRow(
+                        (int) $model->task_id,
+                        $model->sub_task_id !== null ? (int) $model->sub_task_id : null,
+                        $model->scheduled_date->format('Y-m-d'),
+                    )] = $model;
                 } else {
-                    $naturalKey = $taskId.'|'.$scheduledDate;
+                    $naturalKey = $this->naturalKeyForAssignmentRow($taskId, null, $scheduledDate);
                     $model = $byNatural[$naturalKey] ?? null;
                     if ($model === null) {
                         $model = Assignment::query()->create([
                             'company_id' => $companyId,
                             'task_id' => $taskId,
+                            'sub_task_id' => null,
+                            'source' => Assignment::SOURCE_BULK,
                             'scheduled_date' => $scheduledDate,
                             'operator_id' => $operatorId,
                             'work_module_id' => $workModuleId,
@@ -96,10 +118,17 @@ class AssignmentBulkService
                         $byNatural[$naturalKey] = $model;
                         $created++;
                     } else {
+                        if ($model->source !== Assignment::SOURCE_BULK) {
+                            throw ValidationException::withMessages([
+                                'assignment' => ['Bulk sync cannot modify manual assignments.'],
+                            ]);
+                        }
                         if ($model->trashed()) {
                             $model->restore();
                         }
                         $model->forceFill([
+                            'sub_task_id' => null,
+                            'source' => Assignment::SOURCE_BULK,
                             'operator_id' => $operatorId,
                             'work_module_id' => $workModuleId,
                         ])->save();
@@ -116,6 +145,7 @@ class AssignmentBulkService
 
             $deleteQuery = Assignment::query()
                 ->where('company_id', $companyId)
+                ->where('source', Assignment::SOURCE_BULK)
                 ->whereBetween('scheduled_date', [$rangeStart, $rangeEnd]);
 
             if ($processedIds !== []) {
@@ -183,6 +213,12 @@ class AssignmentBulkService
             if (! is_array($row)) {
                 throw ValidationException::withMessages([
                     "assignments.$i" => ['Each assignment must be an object.'],
+                ]);
+            }
+
+            if (array_key_exists('sub_task_id', $row) && $row['sub_task_id'] !== null && $row['sub_task_id'] !== '') {
+                throw ValidationException::withMessages([
+                    "assignments.$i.sub_task_id" => ['Bulk assignments cannot include a sub_task_id.'],
                 ]);
             }
 
@@ -261,10 +297,10 @@ class AssignmentBulkService
                 $seenPayloadIds[$payloadId] = true;
             }
 
-            $naturalKey = $taskId.'|'.$scheduledDate;
+            $naturalKey = $this->naturalKeyForAssignmentRow($taskId, null, $scheduledDate);
             if (isset($seenNaturalKeys[$naturalKey])) {
                 throw ValidationException::withMessages([
-                    "assignments.$i.task_id" => ['Duplicate task_id and scheduled_date combination in payload.'],
+                    "assignments.$i.task_id" => ['Duplicate task_id and scheduled_date combination in payload (bulk task-level key).'],
                 ]);
             }
             $seenNaturalKeys[$naturalKey] = true;
@@ -279,7 +315,11 @@ class AssignmentBulkService
     {
         $map = [];
         foreach ($existing as $assignment) {
-            $key = $assignment->task_id.'|'.$assignment->scheduled_date->format('Y-m-d');
+            $key = $this->naturalKeyForAssignmentRow(
+                (int) $assignment->task_id,
+                $assignment->sub_task_id !== null ? (int) $assignment->sub_task_id : null,
+                $assignment->scheduled_date->format('Y-m-d'),
+            );
             $current = $map[$key] ?? null;
             if ($current === null) {
                 $map[$key] = $assignment;
@@ -292,6 +332,18 @@ class AssignmentBulkService
         }
 
         return $map;
+    }
+
+    /**
+     * Clave de deduplicación en sync: sub-tarea operativa si existe; si no, tarea padre (bulk).
+     */
+    private function naturalKeyForAssignmentRow(int $parentTaskId, ?int $subTaskId, string $scheduledDateYmd): string
+    {
+        if ($subTaskId !== null) {
+            return 's:'.$subTaskId.'|'.$scheduledDateYmd;
+        }
+
+        return 't:'.$parentTaskId.'|'.$scheduledDateYmd;
     }
 
     private function tenantCompanyId(): int
