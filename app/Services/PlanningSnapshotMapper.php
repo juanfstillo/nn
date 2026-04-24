@@ -59,6 +59,7 @@ final class PlanningSnapshotMapper
         return $planning->workModules->map(function (WorkModule $module) {
             return [
                 'id' => $module->id,
+                'operator_id' => $module->operator_id,
                 'scheduled_date' => $module->scheduled_date?->format('Y-m-d'),
                 'duration_hours' => $module->duration_hours,
                 'assignments' => $module->relationLoaded('assignments')
@@ -68,14 +69,21 @@ final class PlanningSnapshotMapper
                                 && $assignment->scheduled_date->format('Y-m-d') === $module->scheduled_date->format('Y-m-d')
                                 && $assignment->operator_id !== null;
                         })
-                        ->map(static fn (Assignment $assignment) => [
-                            'id' => $assignment->id,
-                            'task_id' => $assignment->task_id,
-                            'operator_id' => (int) $assignment->operator_id,
-                            'status' => $assignment->status,
-                            'started_at' => $assignment->started_at?->toIso8601String(),
-                            'completed_at' => $assignment->completed_at?->toIso8601String(),
-                        ])->values()->all()
+                        ->map(static function (Assignment $assignment) {
+                            $sub = $assignment->relationLoaded('subTask') ? $assignment->subTask : null;
+
+                            return [
+                                'id' => $assignment->id,
+                                'task_id' => $assignment->task_id,
+                                'sub_task_id' => $assignment->sub_task_id,
+                                'source' => $assignment->source,
+                                'sub_task_name' => $sub?->name,
+                                'operator_id' => (int) $assignment->operator_id,
+                                'status' => $assignment->status,
+                                'started_at' => $assignment->started_at?->toIso8601String(),
+                                'completed_at' => $assignment->completed_at?->toIso8601String(),
+                            ];
+                        })->values()->all()
                     : [],
             ];
         })->values()->all();

@@ -116,6 +116,7 @@ class AssignmentExecutionTest extends TestCase
             'company_id' => $otherCompany->id,
             'work_module_id' => null,
             'task_id' => $importTask->id,
+            'source' => Assignment::SOURCE_BULK,
             'operator_id' => $otherOperator->id,
             'scheduled_date' => '2026-06-15',
             'status' => Assignment::STATUS_PENDING,

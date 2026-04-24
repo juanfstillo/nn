@@ -112,7 +112,7 @@ class AssignmentController extends Controller
             ->where('company_id', $companyId)
             ->whereDate('scheduled_date', $scheduledDate)
             ->whereNull('deleted_at')
-            ->with(['task'])
+            ->with(['task', 'subTask'])
             ->orderBy('id');
 
         if (array_key_exists('operator_id', $validated) && $validated['operator_id'] !== null) {
@@ -137,7 +137,7 @@ class AssignmentController extends Controller
             ->where('company_id', $companyId)
             ->whereKey($assignment)
             ->whereNull('deleted_at')
-            ->with(['task'])
+            ->with(['task', 'subTask'])
             ->firstOrFail();
 
         return response()->json([
@@ -192,11 +192,17 @@ class AssignmentController extends Controller
      */
     private function assignmentListPayload(Assignment $assignment): array
     {
+        $operationalName = $assignment->subTask?->name ?? $assignment->task?->name ?? '';
+
         return [
             'id' => $assignment->id,
+            'task_id' => $assignment->task_id,
+            'sub_task_id' => $assignment->sub_task_id,
+            'source' => $assignment->source,
             'scheduled_date' => $assignment->scheduled_date->format('Y-m-d'),
             'status' => $assignment->status,
-            'task_name' => $assignment->task?->name ?? '',
+            'task_name' => $operationalName,
+            'sub_task_name' => $assignment->subTask?->name,
             'location_name' => null,
             'area_name' => null,
             'description' => $assignment->task?->description,
@@ -249,6 +255,9 @@ class AssignmentController extends Controller
     {
         return [
             'id' => $assignment->id,
+            'task_id' => $assignment->task_id,
+            'sub_task_id' => $assignment->sub_task_id,
+            'source' => $assignment->source,
             'status' => $assignment->status,
             'started_at' => $assignment->started_at?->toIso8601String(),
             'completed_at' => $assignment->completed_at?->toIso8601String(),

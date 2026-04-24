@@ -52,7 +52,15 @@ export const Login = ({ onLoginSuccess }) => {
       <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px]"></div>
 
       <div className="bg-gestiona-green w-full max-w-[400px] rounded-lg shadow-2xl p-8 relative z-10">
-        <div className="text-center mb-8">
+        
+        {/* --- CABECERA CON EL LOGO --- */}
+        <div className="flex flex-col items-center text-center mb-8">
+          {/* Asegurate de que el archivo se llame logo.png y esté en la carpeta /public */}
+          <img 
+            src="/logo.png" 
+            alt="Logo F-Check" 
+            className="h-16 w-auto mb-3 object-contain drop-shadow-md" 
+          />
           <h1 className="text-4xl font-black text-gestiona-dark tracking-widest">CHECK</h1>
           <p className="text-gestiona-dark/70 text-xs font-bold mt-2 uppercase">Sistema de Gestión Operativa</p>
         </div>

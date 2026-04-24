@@ -33,11 +33,9 @@ export const Layout = ({ children, currentView, onNavigate }) => {
     { id: 'indicadores', label: 'Indicadores' },
     { id: 'asignaciones', label: 'Mis Asignaciones' },
     { id: 'empresas', label: 'Empresas' },
-    { id: 'usuarios', label: 'Usuarios' },
     { id: 'operarios', label: 'Operarios' },
     { id: 'rutinas', label: 'Rutinas' },
     { id: 'importador', label: 'Importar Plan' },
-    { id: 'tareas', label: 'Tareas' },
     { id: 'configuracion', label: 'Configuración' },
   ];
 

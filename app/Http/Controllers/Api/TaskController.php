@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\DB;
 
 final class TaskController extends Controller
 {
+    /**
+     * Catálogo para el calendario: cada elemento usa `id` = `sub_tasks.id` (unidad operativa),
+     * no `tasks.id`, manteniendo la forma histórica del JSON por compatibilidad con el cliente.
+     */
     public function index(Request $request): JsonResponse
     {
         $this->requireCompanyId($request);
