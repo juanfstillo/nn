@@ -18,6 +18,7 @@ const TASK_COLORS = [
 ];
 
 const getColorForTask = (taskId) => {
+  if (!taskId) return '#9ca3af'; 
   const hash = String(taskId).split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return TASK_COLORS[hash % TASK_COLORS.length];
 };
@@ -70,8 +71,9 @@ export const Tetris = ({ activePlanning, onBack }) => {
   const [loading, setLoading] = useState(true);
   const [creatingMod, setCreatingMod] = useState(null); 
   const [zoomedModule, setZoomedModule] = useState(null);
+  const [isSavingOrder, setIsSavingOrder] = useState(false); // Estado para el botón de guardado
 
-  const fetchData = async () => {
+  const fetchData = async (preserveSelection = false) => {
     if (!activePlanning) return;
     try {
       setLoading(true);
@@ -89,17 +91,24 @@ export const Tetris = ({ activePlanning, onBack }) => {
         ...mod,
         assignments: (mod.assignments || []).map(a => {
           const p = fetchedTasks.find(t => String(t.id) === String(a.task_id));
+          
+          const rawTime = p?.tiempoPorVez;
+          const taskTime = (rawTime && rawTime > 0) ? rawTime : 60; 
+
           return { 
             ...a, 
             task_name: p?.task_name || p?.name || 'Tarea', 
             name: (p?.task_name || p?.name || 'TASK').substring(0, 4).toUpperCase(),
-            time: p?.tiempoPorVez || 60, 
-            color: getColorForTask(p?.id || a.task_id) 
+            time: taskTime, 
+            color: getColorForTask(a.task_id) 
           };
         })
       }));
       setModules(serverModules);
-      if (fetchedTasks.length > 0 && !selectedTaskId) setSelectedTaskId(fetchedTasks[0].id.toString());
+      
+      if (fetchedTasks.length > 0 && (!selectedTaskId || !preserveSelection)) {
+         setSelectedTaskId(fetchedTasks[0].id.toString());
+      }
     } catch (err) { console.error(err); } finally { setLoading(false); }
   };
 
@@ -108,20 +117,35 @@ export const Tetris = ({ activePlanning, onBack }) => {
   useEffect(() => {
     const currentTask = catalogTasks.find(t => String(t.id) === String(selectedTaskId));
     if (!currentTask) return setDraggableBricks([]);
-    const freq = parseInt(currentTask.frecuencia || currentTask.frequency_code) || 3;
+    
+    const rawFreq = parseInt(currentTask.frecuencia || currentTask.frequency_code);
+    const freq = rawFreq > 0 ? rawFreq : 3;
+    
     let assigned = 0;
-    modules.forEach(m => m.assignments.forEach(a => { if (String(a.task_id) === String(selectedTaskId)) assigned++; }));
+    modules.forEach(m => m.assignments.forEach(a => { 
+        if (String(a.task_id) === String(selectedTaskId) || String(a.originalTaskId) === String(selectedTaskId)) {
+            assigned++; 
+        }
+    }));
+    
     const remaining = Math.max(0, freq - assigned);
     
+    if (remaining === 0) {
+        setDraggableBricks([]);
+        return;
+    }
+
     const taskColor = getColorForTask(currentTask.id);
-    
+    const rawTime = currentTask.tiempoPorVez;
+    const taskTime = (rawTime && rawTime > 0) ? rawTime : 60;
+
     setDraggableBricks(Array.from({ length: remaining }, (_, i) => ({
       id: `${currentTask.id}-R${i+1}`,
       originalTaskId: currentTask.id,
       rep: `R-${assigned + i + 1}`,
       name: (currentTask.task_name || currentTask.name).substring(0, 4).toUpperCase(),
       fullName: currentTask.task_name || currentTask.name,
-      time: currentTask.tiempoPorVez || 60,
+      time: taskTime,
       color: taskColor
     })));
   }, [selectedTaskId, catalogTasks, modules]);
@@ -130,41 +154,49 @@ export const Tetris = ({ activePlanning, onBack }) => {
     e.dataTransfer.setData('application/json', JSON.stringify(brick));
   };
 
-  const deleteModule = async (id) => {
+ const deleteModule = async (id) => {
     if (!window.confirm("¿Eliminar este turno completo? Las tareas volverán al banco de origen.")) return;
+    
+    const moduleToDelete = modules.find(m => m.id === id);
     setModules(prev => prev.filter(m => m.id !== id)); 
+    
     try {
+      if (moduleToDelete && moduleToDelete.assignments && moduleToDelete.assignments.length > 0) {
+        const deletionPromises = moduleToDelete.assignments.map(assignment => 
+          apiClient.delete(`/assignments/${assignment.id}`)
+        );
+        await Promise.all(deletionPromises);
+      }
       await apiClient.delete(`/work-modules/${id}`);
+      fetchData(true); 
     } catch (err) {
-      alert("Error al borrar el módulo.");
-      fetchData();
+      alert("Error al borrar el módulo o sus tareas asociadas.");
+      fetchData(true);
     }
   };
 
-  // --- ACÁ OCURRE LA MAGIA DEL CAMBIO DE OPERARIO ---
   const handleAssignOperator = async (moduleId, operatorId) => {
-    // Actualizamos la UI inmediatamente para que sea rápido y fluido
     setModules(prev => prev.map(m => m.id === moduleId ? { ...m, operator_id: parseInt(operatorId) || null } : m));
     try {
-      // Mandamos la petición PATCH al backend
       await apiClient.patch(`/work-modules/${moduleId}`, { operator_id: operatorId ? parseInt(operatorId) : null });
     } catch (err) {
       alert("Error asignando operario al módulo.");
-      fetchData(); // Si falla, recargamos para volver al estado real de la BD
+      fetchData(true); 
     }
   };
 
   const handleCreateModule = async () => {
-    if (!creatingMod?.operator_id) return alert("Elegí un operario obligatoriamente.");
-    try {
-      await apiClient.post(`/plannings/${activePlanning.id}/work-modules`, {
-        scheduled_date: getDateForDayIndex(activePlanning.date_from, creatingMod.dayIndex),
-        duration_hours: parseInt(creatingMod.hours),
-        operator_id: parseInt(creatingMod.operator_id)
-      });
-      setCreatingMod(null);
-      fetchData();
-    } catch (err) { alert("Error al crear módulo."); }
+      if (!creatingMod?.operator_id) return alert("Elegí un operario obligatoriamente.");
+      try {
+        await apiClient.post(`/work-modules`, {
+          planning_id: activePlanning.id,
+          scheduled_date: getDateForDayIndex(activePlanning.date_from, creatingMod.dayIndex),
+          duration_hours: parseInt(creatingMod.hours),
+          operator_id: parseInt(creatingMod.operator_id)
+        });
+        setCreatingMod(null);
+        fetchData(true); 
+      } catch (err) { alert("Error al crear módulo."); }
   };
 
   const moveTask = (moduleId, assignmentId, direction) => {
@@ -178,6 +210,42 @@ export const Tetris = ({ activePlanning, onBack }) => {
       }
       return { ...m, assignments: newAssignments };
     }));
+  };
+
+  // --- NUEVA FUNCIÓN: SIMULACIÓN DE GUARDADO DE ORDEN ---
+  const handleSaveOrder = async (moduleId) => {
+    const liveModule = modules.find(m => m.id === moduleId);
+    if (!liveModule) return;
+
+    // Extraemos los IDs de las asignaciones en el orden que el usuario las dejó visualmente
+    const orderedIds = liveModule.assignments.map(a => a.id);
+    
+    setIsSavingOrder(true);
+
+    try {
+        // 1. MOCK DE LA API (Consola para que veas qué se mandaría)
+        console.log("SIMULACIÓN DE BACKEND: Guardando nuevo orden", {
+            endpoint: `PUT /api/work-modules/${moduleId}/reorder`,
+            payload: { ordered_assignment_ids: orderedIds }
+        });
+
+        // 2. Simulamos tiempo de espera de internet (500 milisegundos)
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        // --- CUANDO EL BACKEND TE CONFIRME QUE EL ENDPOINT EXISTE, 
+        // --- DESCOMENTÁ ESTAS 3 LÍNEAS DE ABAJO:
+        /*
+        await apiClient.put(`/work-modules/${moduleId}/reorder`, {
+            ordered_assignment_ids: orderedIds
+        });
+        */
+
+        setZoomedModule(null); // Cerramos el modal
+    } catch (err) {
+        alert("Error al guardar el nuevo orden de tareas.");
+    } finally {
+        setIsSavingOrder(false);
+    }
   };
 
   const handleDrop = async (e, targetModuleId) => {
@@ -197,11 +265,12 @@ export const Tetris = ({ activePlanning, onBack }) => {
     const tempId = `temp-${Date.now()}`;
     const tempTask = {
         id: tempId,
-        task_id: brick.originalTaskId,
+        task_id: brick.originalTaskId, 
+        originalTaskId: brick.originalTaskId,
         task_name: brick.fullName,
         name: brick.name,
         time: brick.time,
-        color: brick.color
+        color: brick.color 
     };
 
     setModules(prev => prev.map(mod => mod.id === targetModuleId ? { ...mod, assignments: [...mod.assignments, tempTask] } : mod));
@@ -217,7 +286,12 @@ export const Tetris = ({ activePlanning, onBack }) => {
           if (mod.id === targetModuleId) {
               return {
                   ...mod,
-                  assignments: mod.assignments.map(a => a.id === tempId ? { ...a, id: dbAssignment.id, originalTaskId: brick.originalTaskId } : a)
+                  assignments: mod.assignments.map(a => a.id === tempId ? { 
+                      ...a, 
+                      id: dbAssignment.id, 
+                      task_id: brick.originalTaskId, 
+                      color: getColorForTask(brick.originalTaskId) 
+                  } : a)
               };
           }
           return mod;
@@ -225,7 +299,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
     } catch (err) { 
       const errorMsg = err.response?.data?.details?.operator_id?.[0] || err.details?.task_id?.[0] || err.message || "Error al asignar";
       alert(`❌ Rechazado por el servidor: ${errorMsg}`); 
-      fetchData(); 
+      fetchData(true); 
     }
   };
 
@@ -233,7 +307,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
     setModules(prev => prev.map(mod => mod.id === moduleId ? { ...mod, assignments: mod.assignments.filter(a => a.id !== assignmentId) } : mod));
     try {
       await apiClient.delete(`/assignments/${assignmentId}`); 
-    } catch (err) { fetchData(); }
+    } catch (err) { fetchData(true); }
   };
 
   if (!activePlanning) {
@@ -286,20 +360,27 @@ export const Tetris = ({ activePlanning, onBack }) => {
           <div className="p-5 flex-1 overflow-y-auto">
             <p className="text-[10px] text-gray-400 font-black uppercase mb-4 tracking-widest">Bloques Semanales Pendientes</p>
             <div className="grid grid-cols-2 gap-3">
-                {draggableBricks.map(b => (
-                    <div 
-                        key={b.id} 
-                        draggable 
-                        onDragStart={(e) => handleDragStart(e, b)} 
-                        className="rounded-xl shadow-md cursor-grab active:cursor-grabbing text-white flex flex-col items-center justify-center hover:brightness-110 transition-all hover:scale-105 border border-black/10"
-                        style={{ backgroundColor: b.color, height: '70px' }}
-                        title={`${b.fullName} (${b.time} min)`}
-                    >
-                        <span className="text-[10px] font-black opacity-75">{b.rep}</span>
-                        <span className="text-sm font-black tracking-tight drop-shadow-md">{b.name}</span>
-                        <span className="text-[8px] font-bold opacity-80 mt-1">⏱ {b.time}m</span>
+                {draggableBricks.length === 0 ? (
+                    <div className="col-span-2 text-center py-4">
+                        <span className="text-2xl mb-2 block">✅</span>
+                        <p className="text-xs font-bold text-gray-400">Todas las repeticiones de esta tarea ya fueron asignadas.</p>
                     </div>
-                ))}
+                ) : (
+                    draggableBricks.map(b => (
+                        <div 
+                            key={b.id} 
+                            draggable 
+                            onDragStart={(e) => handleDragStart(e, b)} 
+                            className="rounded-xl shadow-md cursor-grab active:cursor-grabbing text-white flex flex-col items-center justify-center hover:brightness-110 transition-all hover:scale-105 border border-black/10"
+                            style={{ backgroundColor: b.color, height: '70px' }}
+                            title={`${b.fullName} (${b.time} min)`}
+                        >
+                            <span className="text-[10px] font-black opacity-75">{b.rep}</span>
+                            <span className="text-sm font-black tracking-tight drop-shadow-md">{b.name}</span>
+                            <span className="text-[8px] font-bold opacity-80 mt-1">⏱ {b.time}m</span>
+                        </div>
+                    ))
+                )}
             </div>
           </div>
         </aside>
@@ -325,7 +406,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
                                 return (
                                 <div key={mod.id} onDragOver={e => e.preventDefault()} onDrop={e => handleDrop(e, mod.id)} className={`bg-white border-2 rounded-2xl shadow-sm overflow-hidden group flex flex-col ${isOverbooked ? 'border-red-400' : 'border-gray-200'}`}>
                                     
-                                    {/* ENCABEZADO OSCURO: Horas y Minutos */}
+                                    {/* ENCABEZADO OSCURO */}
                                     <div className={`p-2 flex justify-between items-center text-white ${isOverbooked ? 'bg-red-500' : 'bg-gestiona-dark'}`}>
                                         <div className="flex flex-col w-full pr-2">
                                             <span className="text-xs font-black uppercase tracking-wider">Turno {mod.duration_hours}Hs</span>
@@ -336,7 +417,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
                                         </button>
                                     </div>
 
-                                    {/* BARRA SELECTORA DE OPERARIO INTEGRADAS */}
+                                    {/* BARRA SELECTORA DE OPERARIO */}
                                     <div className="px-2 py-1.5 border-b border-gray-100 bg-blue-50/60 flex items-center shadow-sm">
                                         <span className="text-[10px] mr-1.5">👤</span>
                                         <select
@@ -394,18 +475,21 @@ export const Tetris = ({ activePlanning, onBack }) => {
       </div>
 
       {/* MODAL ZOOM / REORDENAR */}
-      {zoomedModule && (
+      {zoomedModule && (() => {
+        const liveModule = modules.find(m => m.id === zoomedModule.id) || zoomedModule;
+
+        return (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
             <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
                 <div className="p-6 border-b bg-gray-50 flex justify-between items-center">
                     <div>
-                        <h3 className="text-2xl font-black text-gray-800">Turno de {operators.find(o => String(o.id) === String(zoomedModule.operator_id))?.name}</h3>
-                        <p className="text-sm font-bold text-gray-500 uppercase tracking-widest">{zoomedModule.scheduled_date} • {zoomedModule.duration_hours} Horas</p>
+                        <h3 className="text-2xl font-black text-gray-800">Turno de {operators.find(o => String(o.id) === String(liveModule.operator_id))?.name}</h3>
+                        <p className="text-sm font-bold text-gray-500 uppercase tracking-widest">{liveModule.scheduled_date} • {liveModule.duration_hours} Horas</p>
                     </div>
                     <button onClick={() => setZoomedModule(null)} className="p-3 bg-white hover:bg-gray-200 rounded-full shadow-sm transition-colors text-gray-500">✕</button>
                 </div>
                 <div className="p-6 overflow-y-auto space-y-3 flex-1 bg-gray-100/50">
-                    {zoomedModule.assignments.map((a, i) => (
+                    {liveModule.assignments.map((a, i) => (
                         <div key={a.id} className="flex items-center justify-between p-4 bg-white border border-gray-200 shadow-sm rounded-2xl group hover:border-blue-300 transition-colors">
                             <div className="flex items-center gap-4">
                                 <span className="w-8 h-8 text-white text-xs font-black flex items-center justify-center rounded-xl shadow-sm" style={{ backgroundColor: a.color || '#3b82f6' }}>{i+1}</span>
@@ -415,19 +499,26 @@ export const Tetris = ({ activePlanning, onBack }) => {
                                 </div>
                             </div>
                             <div className="flex gap-2 opacity-30 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => moveTask(zoomedModule.id, a.id, 'up')} className="p-2 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors disabled:opacity-20" disabled={i === 0}>▲</button>
-                                <button onClick={() => moveTask(zoomedModule.id, a.id, 'down')} className="p-2 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors disabled:opacity-20" disabled={i === zoomedModule.assignments.length - 1}>▼</button>
+                                <button onClick={() => moveTask(liveModule.id, a.id, 'up')} className="p-2 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors disabled:opacity-20" disabled={i === 0}>▲</button>
+                                <button onClick={() => moveTask(liveModule.id, a.id, 'down')} className="p-2 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors disabled:opacity-20" disabled={i === liveModule.assignments.length - 1}>▼</button>
                             </div>
                         </div>
                     ))}
-                    {zoomedModule.assignments.length === 0 && <p className="text-center text-gray-400 py-10 font-bold italic">No hay tareas asignadas en este módulo.</p>}
+                    {liveModule.assignments.length === 0 && <p className="text-center text-gray-400 py-10 font-bold italic">No hay tareas asignadas en este módulo.</p>}
                 </div>
                 <div className="p-6 border-t bg-white">
-                    <button onClick={() => setZoomedModule(null)} className="w-full py-4 bg-gestiona-dark hover:bg-black text-white text-lg font-black tracking-wide rounded-2xl shadow-lg transition-colors">Confirmar Orden</button>
+                    <button 
+                        onClick={() => handleSaveOrder(liveModule.id)} 
+                        disabled={isSavingOrder}
+                        className={`w-full py-4 text-white text-lg font-black tracking-wide rounded-2xl shadow-lg transition-colors flex justify-center items-center ${isSavingOrder ? 'bg-gray-400 cursor-not-allowed' : 'bg-gestiona-dark hover:bg-black'}`}
+                    >
+                        {isSavingOrder ? 'Guardando...' : 'Confirmar Orden'}
+                    </button>
                 </div>
             </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };
