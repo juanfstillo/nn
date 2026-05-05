@@ -5,7 +5,6 @@ import { CompanyList } from './components/CompanyList';
 import { AssignmentList } from './components/AssignmentList';
 import { OperatorList } from './components/OperatorList';
 import { Login } from './components/Login';
-import { RoutineView } from './components/RoutineView';
 import { PlanImport } from './components/PlanImport';
 import { Settings } from './components/Settings';
 import { Indicators } from './components/Indicators';
@@ -315,7 +314,6 @@ function App() {
         {currentView === 'empresas' && <CompanyList />}
         {currentView === 'asignaciones' && <AssignmentList />}
         {currentView === 'operarios' && <OperatorList />}
-        {currentView === 'rutinas' && <RoutineView />}
         {currentView === 'importador' && <PlanImport />}
         {currentView === 'configuracion' && <Settings />}
         {currentView === 'indicadores' && <Indicators />}
