@@ -193,6 +193,7 @@ class AssignmentExecutionTest extends TestCase
         ])->assertOk();
 
         $workModuleId = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Módulo ejecución',
             'scheduled_date' => '2026-03-02',
             'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
         ])->assertCreated()->json('data.id');

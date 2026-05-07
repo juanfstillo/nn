@@ -64,7 +64,18 @@ class AssignmentController extends Controller
         $model->load('workModule');
         $oldPlanningId = $model->workModule?->planning_id;
 
-        $model->work_module_id = (int) $request->validated('work_module_id');
+        $targetModuleId = (int) $request->validated('work_module_id');
+        if ((int) $model->work_module_id !== $targetModuleId) {
+            $maxPosition = Assignment::query()
+                ->where('work_module_id', $targetModuleId)
+                ->whereNull('deleted_at')
+                ->max('position');
+            $nextPosition = $maxPosition === null ? 0 : (int) $maxPosition + 1;
+
+            $model->work_module_id = $targetModuleId;
+            $model->position = $nextPosition;
+        }
+
         $model->save();
 
         $model->refresh()->load('workModule');

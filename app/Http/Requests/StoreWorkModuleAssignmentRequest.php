@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Models\Assignment;
 use App\Models\Operator;
 use App\Models\WorkModule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -103,6 +104,18 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
                         ->where('status', Operator::STATUS_ACTIVE)
                         ->whereNull('deleted_at');
                 }),
+            ],
+            'periodicity_type' => [
+                'sometimes',
+                'nullable',
+                'string',
+                Rule::in(Assignment::PERIODICITY_TYPES),
+            ],
+            'color_hex' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'regex:/^#[0-9A-Fa-f]{6}$/',
             ],
         ];
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Operator;
+use App\Models\WorkModule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
@@ -34,6 +35,12 @@ class UpdateWorkModuleRequest extends FormRequest
         $companyId = $this->user()?->company_id;
 
         return [
+            'functional_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'duration_hours' => [
+                'sometimes',
+                'integer',
+                Rule::in([WorkModule::DURATION_FOUR_HOURS, WorkModule::DURATION_EIGHT_HOURS]),
+            ],
             'operator_id' => [
                 'sometimes',
                 'nullable',

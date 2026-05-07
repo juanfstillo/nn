@@ -22,13 +22,45 @@ class Assignment extends Model
 
     public const SOURCE_BULK = 'bulk';
 
+    public const PERIODICITY_WEEKLY = 'weekly';
+
+    public const PERIODICITY_BIWEEKLY = 'biweekly';
+
+    public const PERIODICITY_MONTHLY = 'monthly';
+
+    /** @var list<string> */
+    public const PERIODICITY_TYPES = [
+        self::PERIODICITY_WEEKLY,
+        self::PERIODICITY_BIWEEKLY,
+        self::PERIODICITY_MONTHLY,
+    ];
+
+    /**
+     * Valor de periodicidad para API/snapshots: alinea con duplicate-week (null/desconocido → weekly).
+     */
+    public static function normalizedPeriodicityForApi(?string $raw): string
+    {
+        if ($raw === null || $raw === '') {
+            return self::PERIODICITY_WEEKLY;
+        }
+
+        return in_array($raw, self::PERIODICITY_TYPES, true)
+            ? $raw
+            : self::PERIODICITY_WEEKLY;
+    }
+
     protected $fillable = [
         'company_id',
         'work_module_id',
+        'position',
         'scheduled_date',
         'task_id',
         'sub_task_id',
+        'frecuencia',
+        'duration_seconds',
         'source',
+        'periodicity_type',
+        'color_hex',
         'operator_id',
         'status',
         'started_at',
@@ -39,6 +71,9 @@ class Assignment extends Model
         'scheduled_date' => 'date',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
+        'position' => 'integer',
+        'frecuencia' => 'integer',
+        'duration_seconds' => 'integer',
     ];
 
     protected $attributes = [

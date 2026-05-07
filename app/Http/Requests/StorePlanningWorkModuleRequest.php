@@ -50,6 +50,7 @@ class StorePlanningWorkModuleRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'functional_name' => ['required', 'string', 'max:255'],
             'scheduled_date' => ['required', 'date'],
             'duration_hours' => [
                 'required',

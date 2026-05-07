@@ -35,6 +35,7 @@ class StoreWorkModuleRequest extends FormRequest
         $companyId = $this->user()?->company_id;
 
         return [
+            'functional_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'scheduled_date' => ['required', 'date'],
             'duration_hours' => [
                 'required',

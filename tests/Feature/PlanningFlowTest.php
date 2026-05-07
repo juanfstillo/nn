@@ -87,10 +87,13 @@ class PlanningFlowTest extends TestCase
         ])->assertOk();
 
         $moduleResponse = $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Turno prueba',
             'scheduled_date' => '2026-01-06',
             'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
         ]);
         $moduleResponse->assertCreated();
+        $moduleResponse->assertJsonPath('data.functional_name', 'Turno prueba');
+        $moduleResponse->assertJsonPath('data.operator_id', null);
         $workModuleId = (int) $moduleResponse->json('data.id');
 
         $tasksResponse = $this->getJson('/api/tasks');
@@ -117,8 +120,14 @@ class PlanningFlowTest extends TestCase
         $fullResponse = $this->getJson("/api/plannings/{$planningId}/full");
         $fullResponse->assertOk();
         $fullResponse->assertJsonPath('data.id', $planningId);
+        $fullResponse->assertJsonPath('data.schema_version', 6);
         $fullResponse->assertJsonCount(1, 'data.work_modules');
         $fullResponse->assertJsonPath('data.work_modules.0.id', $workModuleId);
+        $fullResponse->assertJsonPath('data.work_modules.0.functional_name', 'Turno prueba');
         $fullResponse->assertJsonCount(1, 'data.work_modules.0.assignments');
+        // Plan item sin plan_item_task_configs: snapshot Tetris en assignment queda null → /full usa 0.
+        $fullResponse->assertJsonPath('data.work_modules.0.assignments.0.tiempoPorVez', 0);
+        $fullResponse->assertJsonPath('data.work_modules.0.assignments.0.frecuencia', 0);
+        $fullResponse->assertJsonPath('data.work_modules.0.assignments.0.position', 0);
     }
 }
