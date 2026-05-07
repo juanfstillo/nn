@@ -12,7 +12,7 @@ class PlannerTaskFlattener
     /**
      * Flatten all tasks from payload into a list. Optional filters by sector_name, subsector_name, rubro, surface, intensity.
      *
-     * @param array<string, mixed> $filters Keys: sector_name, subsector_name, rubro, surface, intensity (all optional)
+     * @param  array<string, mixed>  $filters  Keys: sector_name, subsector_name, rubro, surface, intensity (all optional)
      * @return array<int, array<string, mixed>>
      */
     public function flatten(array $payload, array $filters = []): array
@@ -71,7 +71,7 @@ class PlannerTaskFlattener
 
                 foreach ($sub['tasks'] ?? [] as $task) {
                     $taskChildren[] = [
-                        'id' => 'task-' . ($task['id'] ?? $subIndex),
+                        'id' => 'task-'.($task['id'] ?? $subIndex),
                         'planner_task_id' => (int) ($task['id'] ?? 0),
                         'name' => $task['name'] ?? '',
                         'surface' => $task['surface'] ?? '',
@@ -83,7 +83,7 @@ class PlannerTaskFlattener
                 }
 
                 $children[] = [
-                    'id' => 'subsector-' . $subIndex,
+                    'id' => 'subsector-'.$subIndex,
                     'name' => $subsectorName,
                     'task_count' => count($taskChildren),
                     'children' => $taskChildren,
@@ -91,7 +91,7 @@ class PlannerTaskFlattener
             }
 
             $tree[] = [
-                'id' => 'sector-' . $sectorIndex,
+                'id' => 'sector-'.$sectorIndex,
                 'name' => $sectorName,
                 'children' => $children,
             ];
@@ -159,7 +159,7 @@ class PlannerTaskFlattener
     }
 
     /**
-     * @param array<string, mixed> $task
+     * @param  array<string, mixed>  $task
      * @return array<string, mixed>
      */
     private function taskToFlatItem(array $task, string $sectorName, string $subsectorName): array

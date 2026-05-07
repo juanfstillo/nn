@@ -3,19 +3,19 @@
 use App\Http\Controllers\Api\AssignmentController;
 use App\Http\Controllers\Api\AuthTokenController;
 use App\Http\Controllers\Api\CompanyController;
-use App\Http\Controllers\Api\OperatorController;
-use App\Http\Controllers\Api\PlanningController;
-use App\Http\Controllers\Api\PlanningMetricsController;
-use App\Http\Controllers\Api\WorkModuleController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\LocationController;
+use App\Http\Controllers\Api\OperatorController;
 use App\Http\Controllers\Api\PlanImportController;
 use App\Http\Controllers\Api\Planner\PlannerDocumentController;
 use App\Http\Controllers\Api\Planner\PlannerImportPreviewController;
 use App\Http\Controllers\Api\Planner\PlannerNormalizePreviewController;
 use App\Http\Controllers\Api\Planner\PlannerValidateController;
+use App\Http\Controllers\Api\PlanningController;
+use App\Http\Controllers\Api\PlanningMetricsController;
 use App\Http\Controllers\Api\ReadyController;
 use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\WorkModuleController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,6 +41,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/work-modules', [WorkModuleController::class, 'index']);
     Route::post('/work-modules', [WorkModuleController::class, 'store']);
     Route::post('/work-modules/{work_module}/assignments', [WorkModuleController::class, 'addAssignment']);
+    Route::patch('/work-modules/{work_module}/reorder', [WorkModuleController::class, 'reorder']);
     Route::patch('/work-modules/{work_module}', [WorkModuleController::class, 'update']);
     Route::delete('/work-modules/{work_module}', [WorkModuleController::class, 'destroy']);
 
@@ -52,6 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/plannings/{planning}/assign-operator', [PlanningController::class, 'assignOperator']);
     Route::post('/plannings/{planning}/work-modules', [PlanningController::class, 'createWorkModule']);
     Route::post('/plannings/{planning}/duplicate', [PlanningController::class, 'duplicate']);
+    Route::post('/plannings/{planning}/duplicate-week', [PlanningController::class, 'duplicateWeek']);
     Route::delete('/plannings/{planning}', [PlanningController::class, 'destroy']);
 
     Route::get('/tasks', [TaskController::class, 'index']);
@@ -88,4 +90,3 @@ Route::prefix('planner')->group(function () {
 Route::get('/companies', [CompanyController::class, 'index']);
 Route::get('/companies/{companyId}/locations', [CompanyController::class, 'locations']);
 Route::get('/locations/{locationId}/areas', [LocationController::class, 'areas']);
-

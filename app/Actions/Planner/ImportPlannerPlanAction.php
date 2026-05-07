@@ -16,6 +16,7 @@ use App\Repositories\MySQL\SubTaskRepository;
 use App\Repositories\MySQL\WorkPlanRepository;
 use App\Services\Planner\PlanJsonSchemaValidator;
 use App\Services\Planner\PlannerPayloadNormalizer;
+use Database\Seeders\PlannerImportBaselineSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -77,6 +78,8 @@ final class ImportPlannerPlanAction
                 'location_name' => $locationName,
                 'area_name' => $areaName,
                 'task_name' => $taskName,
+                'frequency_code' => max(0, (int) ($row['frequency_code'] ?? 0)),
+                'estimated_seconds' => max(0, (int) ($row['estimated_seconds'] ?? 0)),
             ];
         }
 
@@ -87,6 +90,7 @@ final class ImportPlannerPlanAction
         return DB::transaction(function () use ($companyName, $toPersist, $skipped): array {
             $type = WorkPlanType::query()->where('slug', 'planner-import')->firstOrFail();
             $importTask = Task::query()->where('name', 'Tareas importadas')->firstOrFail();
+            $frequencyId = $this->plannerImportDefaultFrequencyId();
 
             $company = $this->companies->findOrCreateByName($companyName);
             $ingestionId = (string) Str::ulid();
@@ -99,18 +103,34 @@ final class ImportPlannerPlanAction
             );
 
             $imported = 0;
+            $now = now();
             foreach ($toPersist as $row) {
                 $location = $this->locations->findOrCreateForCompany($company, $row['location_name']);
                 $area = $this->areas->findOrCreateForLocation($location, $row['area_name']);
                 $subTask = $this->subTasks->findOrCreateByNameForTask($importTask, $row['task_name']);
 
-                PlanItem::query()->create([
+                $planItem = PlanItem::query()->create([
                     'work_plan_id' => $workPlan->id,
                     'area_id' => $area->id,
                     'sub_task_id' => $subTask->id,
                     'measure_value' => null,
                     'unit_of_measure_id' => null,
                 ]);
+
+                DB::table('plan_item_task_configs')->insert([
+                    'plan_item_id' => $planItem->id,
+                    'sort_order' => 0,
+                    'frequency_id' => $frequencyId,
+                    'intensity_id' => null,
+                    'duration_minutes' => null,
+                    'duration_seconds' => $row['estimated_seconds'] > 0 ? $row['estimated_seconds'] : null,
+                    'times_per_week' => $row['frequency_code'],
+                    'corrective_config' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                    'deleted_at' => null,
+                ]);
+
                 $imported++;
             }
 
@@ -123,5 +143,21 @@ final class ImportPlannerPlanAction
                 'schema_version' => PlanJsonSchemaValidator::VERSION,
             ];
         });
+    }
+
+    private function plannerImportDefaultFrequencyId(): int
+    {
+        $id = DB::table('frequencies')
+            ->where('name', PlannerImportBaselineSeeder::PLANNER_IMPORT_FREQUENCY_NAME)
+            ->whereNull('deleted_at')
+            ->value('id');
+
+        if ($id === null) {
+            throw new \RuntimeException(
+                'Missing planner import frequency row; run PlannerImportBaselineSeeder (see PLANNER_IMPORT_FREQUENCY_NAME).'
+            );
+        }
+
+        return (int) $id;
     }
 }

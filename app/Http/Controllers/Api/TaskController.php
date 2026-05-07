@@ -55,8 +55,40 @@ final class TaskController extends Controller
             ->selectRaw("'' as rubro")
             ->selectRaw('MIN(locations.name) as sector')
             ->selectRaw('areas.name as subsector')
-            ->selectRaw('0 as frecuencia')
-            ->selectRaw('0 as tiempoPorVez')
+            /*
+             * frecuencia: integer from plan_item_task_configs.times_per_week for rows created by
+             * Planner import (column name is legacy; value = planner frequency_code from JSON).
+             * Legacy plan_items without configs → subquery returns NULL → COALESCE 0.
+             */
+            ->selectRaw(
+                'COALESCE((
+                    SELECT pit.times_per_week
+                    FROM plan_item_task_configs pit
+                    WHERE pit.plan_item_id = pi.id
+                      AND pit.deleted_at IS NULL
+                    ORDER BY pit.sort_order ASC, pit.id ASC
+                    LIMIT 1
+                ), 0) as frecuencia'
+            )
+            /*
+             * tiempoPorVez: seconds. Prefer plan_item_task_configs.duration_seconds; if absent,
+             * derive from duration_minutes * 60. No config → 0 (explicit fallback for legacy data).
+             */
+            ->selectRaw(
+                'COALESCE((
+                    SELECT
+                        CASE
+                            WHEN pit.duration_seconds IS NOT NULL THEN pit.duration_seconds
+                            WHEN pit.duration_minutes IS NOT NULL THEN pit.duration_minutes * 60
+                            ELSE NULL
+                        END
+                    FROM plan_item_task_configs pit
+                    WHERE pit.plan_item_id = pi.id
+                      AND pit.deleted_at IS NULL
+                    ORDER BY pit.sort_order ASC, pit.id ASC
+                    LIMIT 1
+                ), 0) as tiempoPorVez'
+            )
             ->groupBy('sub_tasks.id', 'sub_tasks.name', 'areas.name');
 
         if (! empty($validated['search'])) {

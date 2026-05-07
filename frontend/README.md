@@ -36,7 +36,6 @@ src/
 │   ├── CompanyList.jsx
 │   ├── AssignmentList.jsx
 │   ├── OperatorList.jsx
-│   ├── RoutineView.jsx
 │   ├── PlanImport.jsx
 │   ├── Settings.jsx
 │   ├── Indicators.jsx

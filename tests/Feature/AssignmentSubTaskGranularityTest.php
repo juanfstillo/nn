@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Assignment;
 use App\Models\Operator;
 use App\Models\PlanItem;
 use App\Models\Task;
@@ -17,6 +18,7 @@ use App\Repositories\MySQL\SubTaskRepository;
 use App\Repositories\MySQL\WorkPlanRepository;
 use Database\Seeders\PlannerImportBaselineSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -88,6 +90,7 @@ class AssignmentSubTaskGranularityTest extends TestCase
         ])->assertOk();
 
         $workModuleId = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Granularity módulo',
             'scheduled_date' => '2026-02-03',
             'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
         ])->assertCreated()->json('data.id');
@@ -168,11 +171,13 @@ class AssignmentSubTaskGranularityTest extends TestCase
         ])->assertOk();
 
         $moduleA = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Módulo A',
             'scheduled_date' => '2026-02-11',
             'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
         ])->assertCreated()->json('data.id');
 
         $moduleB = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Módulo B',
             'scheduled_date' => '2026-02-11',
             'duration_hours' => WorkModule::DURATION_EIGHT_HOURS,
         ])->assertCreated()->json('data.id');
@@ -182,12 +187,15 @@ class AssignmentSubTaskGranularityTest extends TestCase
             'operator_id' => $operator->id,
         ])->assertCreated();
 
-        $this->postJson("/api/work-modules/{$moduleB}/assignments", [
+        $dup = $this->postJson("/api/work-modules/{$moduleB}/assignments", [
             'task_id' => $subTask->id,
             'operator_id' => $operator->id,
-        ])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['task_id']);
+        ]);
+
+        $dup->assertStatus(422);
+        $this->assertStringNotContainsString('SQLSTATE', $dup->getContent());
+        $this->assertStringNotContainsString('Duplicate entry', $dup->getContent());
+        $dup->assertJsonValidationErrors(['task_id'], 'error.details');
     }
 
     public function test_planning_full_includes_work_module_operator_id_and_assignment_sub_task_id(): void
@@ -216,12 +224,32 @@ class AssignmentSubTaskGranularityTest extends TestCase
 
         $subTask = $subTaskRepo->findOrCreateByNameForTask($importTask, 'Full catalog sub');
 
-        PlanItem::query()->create([
+        $planItem = PlanItem::query()->create([
             'work_plan_id' => $workPlan->id,
             'area_id' => $area->id,
             'sub_task_id' => $subTask->id,
             'measure_value' => null,
             'unit_of_measure_id' => null,
+        ]);
+
+        $frequencyId = DB::table('frequencies')
+            ->where('name', PlannerImportBaselineSeeder::PLANNER_IMPORT_FREQUENCY_NAME)
+            ->whereNull('deleted_at')
+            ->value('id');
+        $this->assertNotNull($frequencyId);
+        $now = now();
+        DB::table('plan_item_task_configs')->insert([
+            'plan_item_id' => $planItem->id,
+            'sort_order' => 0,
+            'frequency_id' => $frequencyId,
+            'intensity_id' => null,
+            'duration_minutes' => null,
+            'duration_seconds' => 120,
+            'times_per_week' => 5,
+            'corrective_config' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+            'deleted_at' => null,
         ]);
 
         $user = User::factory()->create([
@@ -251,6 +279,7 @@ class AssignmentSubTaskGranularityTest extends TestCase
         ])->assertOk();
 
         $workModuleId = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Full json módulo',
             'scheduled_date' => '2026-03-02',
             'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
         ])->assertCreated()->json('data.id');
@@ -267,8 +296,110 @@ class AssignmentSubTaskGranularityTest extends TestCase
 
         $tree = $full->json('data');
         $this->assertArrayHasKey('operator_id', $tree['work_modules'][0]);
+        $full->assertJsonPath('data.schema_version', 6);
+        $full->assertJsonPath('data.work_modules.0.functional_name', 'Full json módulo');
+        $full->assertJsonPath('data.work_modules.0.position', 0);
         $full->assertJsonPath('data.work_modules.0.assignments.0.sub_task_id', $subTask->id);
         $full->assertJsonPath('data.work_modules.0.assignments.0.task_id', $importTask->id);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.task_name', $importTask->name);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.scheduled_date', '2026-03-02');
+        $full->assertJsonPath('data.work_modules.0.assignments.0.work_module_id', $workModuleId);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.tiempoPorVez', 120);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.frecuencia', 5);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.position', 0);
         $this->assertSame($subTask->name, $tree['work_modules'][0]['assignments'][0]['sub_task_name']);
+    }
+
+    public function test_planning_full_bulk_assignment_has_null_sub_task_and_parent_task_identity(): void
+    {
+        $this->seed(PlannerImportBaselineSeeder::class);
+
+        $companyRepo = new CompanyRepository;
+        $locationRepo = new LocationRepository;
+        $areaRepo = new AreaRepository;
+        $workPlanRepo = new WorkPlanRepository;
+        $subTaskRepo = new SubTaskRepository;
+
+        $company = $companyRepo->findOrCreateByName('Bulk Full Co');
+        $location = $locationRepo->findOrCreateForCompany($company, 'Bulk Loc');
+        $area = $areaRepo->findOrCreateForLocation($location, 'Bulk Area');
+
+        $workPlanType = WorkPlanType::query()->where('slug', 'planner-import')->firstOrFail();
+        $importTask = Task::query()->where('name', 'Tareas importadas')->firstOrFail();
+
+        $workPlan = $workPlanRepo->createWithIngestion(
+            $company,
+            $workPlanType,
+            'Bulk full plan',
+            (string) Str::ulid(),
+        );
+
+        $bulkCatalogSub = $subTaskRepo->findOrCreateByNameForTask($importTask, 'Bulk catalog sub');
+
+        PlanItem::query()->create([
+            'work_plan_id' => $workPlan->id,
+            'area_id' => $area->id,
+            'sub_task_id' => $bulkCatalogSub->id,
+            'measure_value' => null,
+            'unit_of_measure_id' => null,
+        ]);
+
+        $user = User::factory()->create([
+            'company_id' => $company->id,
+            'email' => 'bulk-full-user@example.test',
+        ]);
+
+        $operator = Operator::query()->create([
+            'company_id' => $company->id,
+            'name' => 'Bulk Full Op',
+            'email' => 'bulk-full-op@example.test',
+            'dni' => 'BULK-FULL-OP',
+            'phone' => null,
+            'status' => Operator::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($user, 'sanctum');
+
+        $planningId = (int) $this->postJson('/api/plannings', [
+            'name' => 'Bulk full week',
+            'date_from' => '2026-04-01',
+            'date_to' => '2026-04-07',
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson("/api/plannings/{$planningId}/assign-operator", [
+            'operator_id' => $operator->id,
+        ])->assertOk();
+
+        $workModuleId = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Bulk full módulo',
+            'scheduled_date' => '2026-04-02',
+            'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson('/api/assignments/bulk', [
+            'date_from' => '2026-04-02',
+            'date_to' => '2026-04-02',
+            'assignments' => [
+                [
+                    'task_id' => $importTask->id,
+                    'scheduled_date' => '2026-04-02',
+                    'operator_id' => $operator->id,
+                    'work_module_id' => $workModuleId,
+                ],
+            ],
+        ])->assertOk();
+
+        $full = $this->getJson("/api/plannings/{$planningId}/full")->assertOk();
+
+        $full->assertJsonPath('data.work_modules.0.assignments.0.task_id', $importTask->id);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.sub_task_id', null);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.task_name', $importTask->name);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.sub_task_name', null);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.scheduled_date', '2026-04-02');
+        $full->assertJsonPath('data.work_modules.0.assignments.0.work_module_id', $workModuleId);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.source', Assignment::SOURCE_BULK);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.tiempoPorVez', 0);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.frecuencia', 0);
+        $full->assertJsonPath('data.work_modules.0.assignments.0.position', null);
     }
 }

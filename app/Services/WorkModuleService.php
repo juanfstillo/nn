@@ -13,10 +13,15 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class WorkModuleService
 {
+    public function __construct(
+        private readonly PlanningSnapshotService $planningSnapshotService,
+    ) {}
+
     /**
      * @param  array{scheduled_date?: string|null, date_from?: string|null, date_to?: string|null, operator_id?: int|null}  $filters
      * @return Collection<int, WorkModule>
@@ -57,6 +62,7 @@ class WorkModuleService
 
         return WorkModule::query()->create([
             'company_id' => $companyId,
+            'functional_name' => $data['functional_name'] ?? null,
             'planning_id' => $planningId,
             'scheduled_date' => $data['scheduled_date'],
             'duration_hours' => $data['duration_hours'],
@@ -105,7 +111,62 @@ class WorkModuleService
     }
 
     /**
-     * @param  array{scheduled_date: string, duration_hours: int}  $data
+     * Persiste el orden Tetris dentro del módulo: posiciones 0..n-1 según {@see $orderedAssignmentIds}.
+     *
+     * @param  list<int>  $orderedAssignmentIds
+     */
+    public function reorderAssignments(int $workModuleId, array $orderedAssignmentIds): void
+    {
+        $module = $this->findForTenantOrFail($workModuleId);
+
+        DB::transaction(function () use ($module, $orderedAssignmentIds): void {
+            $expected = Assignment::query()
+                ->where('work_module_id', $module->id)
+                ->where('company_id', $module->company_id)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(static fn ($id) => (int) $id)
+                ->sort()
+                ->values()
+                ->all();
+
+            $incomingSorted = collect($orderedAssignmentIds)
+                ->map(static fn ($id) => (int) $id)
+                ->sort()
+                ->values()
+                ->all();
+
+            if ($expected !== $incomingSorted) {
+                throw ValidationException::withMessages([
+                    'ordered_assignment_ids' => [
+                        'The ordered list must contain every active assignment in this work module exactly once.',
+                    ],
+                ]);
+            }
+
+            foreach ($orderedAssignmentIds as $position => $assignmentId) {
+                $updated = Assignment::query()
+                    ->whereKey((int) $assignmentId)
+                    ->where('work_module_id', $module->id)
+                    ->where('company_id', $module->company_id)
+                    ->whereNull('deleted_at')
+                    ->update(['position' => (int) $position]);
+
+                if ($updated !== 1) {
+                    throw ValidationException::withMessages([
+                        'ordered_assignment_ids' => ['One or more assignment ids are invalid for this work module.'],
+                    ]);
+                }
+            }
+        });
+
+        $this->planningSnapshotService->saveSnapshotIfWorkModuleLinked($module);
+    }
+
+    /**
+     * @param  array{functional_name: string, scheduled_date: string, duration_hours: int}  $data
      */
     public function createForPlanning(Planning $planning, array $data): WorkModule
     {
@@ -115,6 +176,7 @@ class WorkModuleService
 
         return WorkModule::query()->create([
             'company_id' => $planning->company_id,
+            'functional_name' => $data['functional_name'],
             'planning_id' => $planning->id,
             'scheduled_date' => $data['scheduled_date'],
             'duration_hours' => $data['duration_hours'],
@@ -122,7 +184,6 @@ class WorkModuleService
             'position' => 0,
         ]);
     }
-
 
     /**
      * @param  array<string, mixed>  $data

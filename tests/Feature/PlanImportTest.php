@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Company;
 use App\Models\Mongo\PlanImportHistory;
 use App\Models\PlanItem;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Models\WorkPlanType;
 use App\Repositories\Mongo\PlanImportHistoryRepository;
 use Database\Seeders\PlannerImportBaselineSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PlanImportTest extends TestCase
@@ -116,8 +118,40 @@ class PlanImportTest extends TestCase
 
         $workPlanId = (int) $response->json('data.work_plan_id');
         $this->assertSame(1, PlanItem::query()->where('work_plan_id', $workPlanId)->count());
+        $this->assertSame(
+            1,
+            DB::table('plan_item_task_configs')
+                ->whereIn('plan_item_id', PlanItem::query()->where('work_plan_id', $workPlanId)->pluck('id'))
+                ->whereNull('deleted_at')
+                ->count(),
+        );
 
         $this->assertTrue(PlanImportHistory::query()->where('idempotency_key', $key)->exists());
+    }
+
+    public function test_get_tasks_returns_frequency_and_duration_from_imported_plan_item_configs(): void
+    {
+        $this->seed(PlannerImportBaselineSeeder::class);
+
+        $company = Company::query()->firstOrCreate(['name' => 'Import Test Co']);
+        $user = User::factory()->create([
+            'email' => 'tasks-catalog-'.uniqid('', true).'@example.test',
+            'company_id' => $company->id,
+        ]);
+
+        $key = 'idem-tasks-catalog-'.uniqid('', true);
+        $this->postJson('/api/plans/import', $this->validPayload(), [
+            'Authorization' => 'Bearer '.$user->createToken('tasks-catalog')->plainTextToken,
+            'Idempotency-Key' => $key,
+            'Accept' => 'application/json',
+        ])->assertCreated();
+
+        $this->actingAs($user, 'sanctum');
+
+        $this->getJson('/api/tasks')
+            ->assertOk()
+            ->assertJsonPath('data.0.frecuencia', 1)
+            ->assertJsonPath('data.0.tiempoPorVez', 10);
     }
 
     public function test_import_invalid_schema_returns_422(): void

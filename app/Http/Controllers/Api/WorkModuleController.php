@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ReorderWorkModuleAssignmentsRequest;
 use App\Http\Requests\StoreWorkModuleAssignmentRequest;
 use App\Http\Requests\StoreWorkModuleRequest;
 use App\Http\Requests\UpdateWorkModuleRequest;
 use App\Http\Resources\WorkModuleResource;
+use App\Models\Assignment;
 use App\Services\AssignmentService;
 use App\Services\WorkModuleService;
+use App\Support\AssignmentTetrisColor;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,6 +76,21 @@ final class WorkModuleController extends Controller
         return response()->noContent();
     }
 
+    public function reorder(ReorderWorkModuleAssignmentsRequest $request, int $work_module): JsonResponse
+    {
+        $this->requireCompanyId($request);
+
+        $ids = $request->validated('ordered_assignment_ids');
+        $this->workModuleService->reorderAssignments($work_module, array_map(static fn ($id) => (int) $id, $ids));
+
+        return response()->json([
+            'data' => [
+                'success' => true,
+                'ordered_assignment_ids' => array_map(static fn ($id) => (int) $id, $ids),
+            ],
+        ]);
+    }
+
     public function addAssignment(StoreWorkModuleAssignmentRequest $request, int $work_module): JsonResponse
     {
         $this->requireCompanyId($request);
@@ -89,6 +107,13 @@ final class WorkModuleController extends Controller
                 'task_id' => $assignment->task_id,
                 'sub_task_id' => $assignment->sub_task_id,
                 'source' => $assignment->source,
+                'periodicity_type' => $assignment->periodicity_type ?? Assignment::PERIODICITY_WEEKLY,
+                'color_hex' => $assignment->color_hex,
+                'color' => AssignmentTetrisColor::displayHex(
+                    $assignment->color_hex,
+                    $assignment->sub_task_id !== null ? (int) $assignment->sub_task_id : null,
+                    $assignment->task_id !== null ? (int) $assignment->task_id : null,
+                ),
                 'sub_task_name' => $assignment->subTask?->name,
                 'scheduled_date' => $assignment->scheduled_date?->format('Y-m-d'),
                 'operator_id' => $assignment->operator_id,
