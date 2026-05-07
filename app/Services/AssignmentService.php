@@ -9,8 +9,11 @@ use App\Models\Operator;
 use App\Models\SubTask;
 use App\Models\User;
 use App\Models\WorkModule;
+use App\Support\AssignmentTetrisColor;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -22,12 +25,13 @@ class AssignmentService
 {
     public function __construct(
         private readonly PlanningSnapshotService $planningSnapshotService,
+        private readonly AssignmentCatalogSnapshotResolver $catalogSnapshotResolver,
     ) {}
 
     /**
-     * @param  array{task_id: int, operator_id?: int|null}  $data
-     *  task_id: id de fila en `sub_tasks` (catálogo operativo); se persiste en assignments.sub_task_id.
-     *  assignments.task_id guarda solo el task padre (denormalizado / compatibilidad).
+     * @param  array{task_id: int, operator_id?: int|null, periodicity_type?: string|null, color_hex?: string|null}  $data
+     *                                                                                                                      task_id: id de fila en `sub_tasks` (catálogo operativo); se persiste en assignments.sub_task_id.
+     *                                                                                                                      assignments.task_id guarda solo el task padre (denormalizado / compatibilidad).
      */
     public function createForWorkModule(WorkModule $workModule, array $data): Assignment
     {
@@ -110,19 +114,73 @@ class AssignmentService
             ]);
         }
 
-        $assignment = Assignment::query()->create([
-            'company_id' => $workModule->company_id,
-            'work_module_id' => $workModule->id,
-            'task_id' => $parentTaskId,
-            'sub_task_id' => $subTaskId,
-            'source' => Assignment::SOURCE_MANUAL,
-            'scheduled_date' => $scheduledDate,
-            'operator_id' => $operatorId,
-        ]);
+        $catalogSnapshot = $this->catalogSnapshotResolver->snapshotForSubTaskInCompany($subTaskId, $tenantId);
+
+        try {
+            $assignment = DB::transaction(function () use (
+                $workModule,
+                $parentTaskId,
+                $subTaskId,
+                $scheduledDate,
+                $operatorId,
+                $catalogSnapshot,
+                $data,
+            ): Assignment {
+                $maxPosition = Assignment::query()
+                    ->where('work_module_id', $workModule->id)
+                    ->whereNull('deleted_at')
+                    ->max('position');
+
+                $nextPosition = $maxPosition === null ? 0 : (int) $maxPosition + 1;
+
+                $periodicity = array_key_exists('periodicity_type', $data) ? $data['periodicity_type'] : null;
+                $periodicity = $periodicity !== null && $periodicity !== '' ? (string) $periodicity : null;
+
+                $colorHex = null;
+                if (array_key_exists('color_hex', $data) && $data['color_hex'] !== null && $data['color_hex'] !== '') {
+                    $colorHex = AssignmentTetrisColor::normalize((string) $data['color_hex']);
+                }
+                if ($colorHex === null) {
+                    $colorHex = AssignmentTetrisColor::deterministicFallbackHex($subTaskId, $parentTaskId);
+                }
+
+                return Assignment::query()->create([
+                    'company_id' => $workModule->company_id,
+                    'work_module_id' => $workModule->id,
+                    'position' => $nextPosition,
+                    'task_id' => $parentTaskId,
+                    'sub_task_id' => $subTaskId,
+                    'frecuencia' => $catalogSnapshot['frecuencia'],
+                    'duration_seconds' => $catalogSnapshot['duration_seconds'],
+                    'source' => Assignment::SOURCE_MANUAL,
+                    'periodicity_type' => $periodicity,
+                    'color_hex' => $colorHex,
+                    'scheduled_date' => $scheduledDate,
+                    'operator_id' => $operatorId,
+                ]);
+            });
+        } catch (QueryException $e) {
+            if ($this->isMysqlUniqueViolation($e)) {
+                throw ValidationException::withMessages([
+                    'task_id' => ['This sub-task is already assigned for this work module date.'],
+                ]);
+            }
+
+            throw $e;
+        }
 
         $this->planningSnapshotService->saveSnapshotIfWorkModuleLinked($workModule);
 
         return $assignment;
+    }
+
+    /**
+     * Condición de carrera: dos altas concurrentes pueden pasar el exists() y chocar con el índice único
+     * (company_id, sub_task_id, scheduled_date, deleted_at) en MySQL (errno 1062).
+     */
+    private function isMysqlUniqueViolation(QueryException $e): bool
+    {
+        return ($e->errorInfo[1] ?? null) === 1062;
     }
 
     private function assertOperatorActiveForCompany(int $operatorId, int $companyId): void

@@ -20,6 +20,7 @@ class WorkModule extends Model
 
     protected $fillable = [
         'company_id',
+        'functional_name',
         'planning_id',
         'scheduled_date',
         'duration_hours',

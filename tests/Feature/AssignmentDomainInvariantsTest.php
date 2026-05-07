@@ -174,6 +174,7 @@ class AssignmentDomainInvariantsTest extends TestCase
         ])->assertOk();
 
         $workModuleId = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
+            'functional_name' => 'Módulo invariantes',
             'scheduled_date' => $scheduledDate,
             'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
         ])->assertCreated()->json('data.id');

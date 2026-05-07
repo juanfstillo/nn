@@ -53,9 +53,13 @@ class PlanningService
                     ->orderBy('id');
             },
             'workModules.assignments' => function ($query) {
-                $query->whereNull('deleted_at')->orderBy('id');
+                $query->whereNull('deleted_at')
+                    ->orderByRaw('(assignments.position IS NULL) ASC')
+                    ->orderBy('assignments.position')
+                    ->orderBy('assignments.id');
             },
             'workModules.assignments.subTask',
+            'workModules.assignments.task',
         ]);
 
         $this->assertPlanningGraphConsistent($planning);
@@ -64,11 +68,16 @@ class PlanningService
     }
 
     /**
-     * Invariantes del árbol `/full`: assignments activas deben colgar de su módulo y tener operador.
+     * Invariantes del árbol `/full`: coherencia empresa/módulo/fecha; operador obligatorio salvo borradores.
+     *
+     * Plannings en {@see Planning} `draft` pueden tener assignments sin operador (p. ej. duplicate-week con
+     * `copy_operators: false`). Estados operativos (p. ej. `active`) siguen exigiendo operador asignado.
      * No se eliminan assignments al borrar módulo: {@see WorkModuleService::delete} falla si aún existen.
      */
     private function assertPlanningGraphConsistent(Planning $planning): void
     {
+        $operatorRequiredOnAssignments = $planning->status !== 'draft';
+
         foreach ($planning->workModules as $module) {
             if ((int) $module->planning_id !== (int) $planning->id) {
                 throw ValidationException::withMessages([
@@ -92,7 +101,7 @@ class PlanningService
                         'planning' => ['An assignment scheduled date does not match its work module.'],
                     ]);
                 }
-                if ($assignment->operator_id === null) {
+                if ($operatorRequiredOnAssignments && $assignment->operator_id === null) {
                     throw ValidationException::withMessages([
                         'planning' => ['An assignment is missing an operator.'],
                     ]);
@@ -162,7 +171,10 @@ class PlanningService
                 $query->whereNull('deleted_at')->orderBy('id');
             },
             'workModules.assignments' => function ($query) {
-                $query->whereNull('deleted_at')->orderBy('id');
+                $query->whereNull('deleted_at')
+                    ->orderByRaw('(assignments.position IS NULL) ASC')
+                    ->orderBy('assignments.position')
+                    ->orderBy('assignments.id');
             },
         ]);
 
@@ -188,6 +200,7 @@ class PlanningService
             foreach ($planning->workModules as $module) {
                 $newModule = WorkModule::query()->create([
                     'company_id' => $module->company_id,
+                    'functional_name' => $module->functional_name,
                     'planning_id' => $copy->id,
                     'scheduled_date' => $this->mapDateProportionally(
                         Carbon::parse($module->scheduled_date),
@@ -205,9 +218,14 @@ class PlanningService
                     Assignment::query()->create([
                         'company_id' => $assignment->company_id,
                         'work_module_id' => $newModule->id,
+                        'position' => $assignment->position,
                         'task_id' => $assignment->task_id,
                         'sub_task_id' => $assignment->sub_task_id,
+                        'frecuencia' => $assignment->frecuencia,
+                        'duration_seconds' => $assignment->duration_seconds,
                         'source' => $assignment->source ?? Assignment::SOURCE_MANUAL,
+                        'periodicity_type' => $assignment->periodicity_type,
+                        'color_hex' => $assignment->color_hex,
                         'operator_id' => $assignment->operator_id,
                         'scheduled_date' => $this->mapDateProportionally(
                             Carbon::parse($assignment->scheduled_date),

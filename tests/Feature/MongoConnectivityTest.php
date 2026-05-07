@@ -31,7 +31,7 @@ class MongoConnectivityTest extends TestCase
             $command = new Command(['ping' => 1]);
             $cursor = $manager->executeCommand($database, $command);
         } catch (\Throwable $e) {
-            $this->markTestSkipped('MongoDB not reachable: ' . $e->getMessage());
+            $this->markTestSkipped('MongoDB not reachable: '.$e->getMessage());
         }
 
         $this->assertNotNull($cursor);

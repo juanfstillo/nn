@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ValidationResultResource extends JsonResource
 {
     /**
-     * @param array{is_valid: bool, errors: array, warnings: array} $resource
+     * @param  array{is_valid: bool, errors: array, warnings: array}  $resource
      */
     public function toArray(Request $request): array
     {

@@ -21,6 +21,7 @@ class WorkModuleResource extends JsonResource
             'id' => $this->id,
             'company_id' => $this->company_id,
             'planning_id' => $this->planning_id,
+            'functional_name' => $this->functional_name,
             'scheduled_date' => $this->scheduled_date?->format('Y-m-d'),
             'duration_hours' => $this->duration_hours,
             'operator_id' => $this->operator_id,
