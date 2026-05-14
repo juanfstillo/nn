@@ -136,11 +136,51 @@ class PlanningService
     public function update(int $planningId, array $data): Planning
     {
         $planning = $this->findForTenantOrFail($planningId);
+        $this->assertStatusTransitionIntegrity($planning, $data);
 
         $planning->fill($data);
         $planning->save();
 
         return $planning->refresh()->load(['operator', 'creator']);
+    }
+
+    /**
+     * draft = fase de construcción; non-draft = fase lista para ejecución.
+     * En transición a non-draft, no puede haber assignments activos sin operador.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertStatusTransitionIntegrity(Planning $planning, array $data): void
+    {
+        if (! array_key_exists('status', $data)) {
+            return;
+        }
+
+        $nextStatus = $data['status'] !== null ? (string) $data['status'] : '';
+        if ($nextStatus === '' || $nextStatus === 'draft') {
+            return;
+        }
+
+        if ((string) $planning->status !== 'draft') {
+            return;
+        }
+
+        $hasAssignmentsWithoutOperator = Assignment::query()
+            ->whereNull('deleted_at')
+            ->whereNull('operator_id')
+            ->whereHas('workModule', function ($query) use ($planning): void {
+                $query->whereNull('deleted_at')
+                    ->where('planning_id', $planning->id);
+            })
+            ->exists();
+
+        if (! $hasAssignmentsWithoutOperator) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'status' => ['Cannot transition planning to a non-draft status while assignments without operator exist.'],
+        ]);
     }
 
     public function delete(int $planningId): void

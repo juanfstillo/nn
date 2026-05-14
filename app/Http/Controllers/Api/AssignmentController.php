@@ -44,7 +44,9 @@ class AssignmentController extends Controller
             ->whereNull('deleted_at')
             ->firstOrFail();
 
+        $model->loadMissing('workModule');
         $model->delete();
+        $this->snapshotAfterAssignmentStateChange($model);
 
         return response()->noContent();
     }
