@@ -73,6 +73,7 @@ final class PlanningController extends Controller
         $this->requireCompanyId($request);
 
         $updated = $this->planningService->update($planning, $request->validated());
+        $this->planningSnapshotService->saveSnapshot($updated);
 
         return (new PlanningResource($updated))->response();
     }
@@ -92,6 +93,7 @@ final class PlanningController extends Controller
 
         $model = $this->planningService->findForTenantOrFail($planning);
         $updated = $this->planningService->assignOperator($model, (int) $request->validated('operator_id'));
+        $this->planningSnapshotService->saveSnapshot($updated);
 
         return (new PlanningResource($updated))->response();
     }

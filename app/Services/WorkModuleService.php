@@ -87,7 +87,10 @@ class WorkModuleService
         $module->fill($data);
         $module->save();
 
-        return $module->refresh()->load('operator');
+        $module->refresh()->load('operator');
+        $this->planningSnapshotService->saveSnapshotIfWorkModuleLinked($module);
+
+        return $module;
     }
 
     public function delete(int $workModuleId): void
@@ -101,6 +104,7 @@ class WorkModuleService
         }
 
         $module->delete();
+        $this->planningSnapshotService->saveSnapshotIfWorkModuleLinked($module);
     }
 
     public function findForTenantOrFail(int $workModuleId): WorkModule
