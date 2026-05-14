@@ -27,6 +27,153 @@ class AssignmentDomainInvariantsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_manual_create_allows_missing_operator_in_draft_planning_module(): void
+    {
+        $ctx = $this->buildManualContext('Inv Draft No Op', '2026-07-04', 'draft', false, false);
+
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $response = $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated();
+
+        $assignmentId = (int) $response->json('data.id');
+        $response->assertJsonPath('data.operator_id', null);
+
+        $this->assertDatabaseHas('assignments', [
+            'id' => $assignmentId,
+            'operator_id' => null,
+        ]);
+    }
+
+    public function test_manual_create_rejects_missing_operator_in_active_planning_module(): void
+    {
+        $ctx = $this->buildManualContext('Inv Active No Op', '2026-07-05', 'active', false, false);
+
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertStatus(422);
+    }
+
+    public function test_move_assignment_between_draft_modules_without_operators_succeeds(): void
+    {
+        $ctx = $this->buildManualContext('Inv Draft Move', '2026-07-06', 'draft', false, false);
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $sourceModuleId = (int) $ctx['workModule']->id;
+        $targetModuleId = (int) $this->postJson("/api/plannings/{$ctx['planningId']}/work-modules", [
+            'functional_name' => 'Módulo destino sin operador',
+            'scheduled_date' => '2026-07-06',
+            'duration_hours' => WorkModule::DURATION_FOUR_HOURS,
+        ])->assertCreated()->json('data.id');
+
+        $assignmentId = (int) $this->postJson("/api/work-modules/{$sourceModuleId}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson("/api/assignments/{$assignmentId}/move", [
+            'work_module_id' => $targetModuleId,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.id', $assignmentId)
+            ->assertJsonPath('data.work_module_id', $targetModuleId)
+            ->assertJsonPath('data.operator_id', null);
+
+        $this->assertDatabaseHas('assignments', [
+            'id' => $assignmentId,
+            'work_module_id' => $targetModuleId,
+            'operator_id' => null,
+        ]);
+    }
+
+    public function test_full_payload_is_null_safe_for_draft_assignment_without_operator(): void
+    {
+        $ctx = $this->buildManualContext('Inv Draft Full', '2026-07-07', 'draft', false, false);
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated();
+
+        $this->getJson("/api/plannings/{$ctx['planningId']}/full")
+            ->assertOk()
+            ->assertJsonPath('data.work_modules.0.operator_id', null)
+            ->assertJsonPath('data.work_modules.0.assignments.0.operator_id', null);
+    }
+
+    public function test_delete_assignment_returns_204_soft_deletes_and_full_excludes_it(): void
+    {
+        $ctx = $this->buildManualContext('Inv Delete Snapshot', '2026-07-08', 'draft', false, false);
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $assignmentId = (int) $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated()->json('data.id');
+
+        $this->deleteJson("/api/assignments/{$assignmentId}")->assertNoContent();
+
+        $this->assertSoftDeleted('assignments', ['id' => $assignmentId]);
+
+        $this->getJson("/api/plannings/{$ctx['planningId']}/full")
+            ->assertOk()
+            ->assertJsonCount(0, 'data.work_modules.0.assignments');
+    }
+
+    public function test_draft_status_transition_to_non_draft_rejects_when_operatorless_assignments_exist(): void
+    {
+        $ctx = $this->buildManualContext('Inv Transition Block', '2026-07-09', 'draft', false, false);
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated();
+
+        $this->putJson("/api/plannings/{$ctx['planningId']}", [
+            'status' => 'active',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_draft_status_transition_to_non_draft_succeeds_after_operator_assignment(): void
+    {
+        $ctx = $this->buildManualContext('Inv Transition Ok', '2026-07-10', 'draft', false, false);
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $assignmentId = (int) $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated()->json('data.id');
+
+        Assignment::query()->whereKey($assignmentId)->update(['operator_id' => $ctx['operator']->id]);
+
+        $this->putJson("/api/plannings/{$ctx['planningId']}", [
+            'status' => 'active',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active');
+
+        $this->getJson("/api/plannings/{$ctx['planningId']}/full")->assertOk();
+    }
+
+    public function test_draft_update_without_status_change_remains_allowed_with_operatorless_assignments(): void
+    {
+        $ctx = $this->buildManualContext('Inv Draft Update', '2026-07-11', 'draft', false, false);
+        $this->actingAs($ctx['user'], 'sanctum');
+
+        $this->postJson("/api/work-modules/{$ctx['workModule']->id}/assignments", [
+            'task_id' => $ctx['subTask']->id,
+        ])->assertCreated();
+
+        $this->putJson("/api/plannings/{$ctx['planningId']}", [
+            'name' => 'Inv draft updated',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'draft')
+            ->assertJsonPath('data.name', 'Inv draft updated');
+    }
+
     public function test_manual_create_rejects_missing_catalog_subtask_id(): void
     {
         $ctx = $this->buildManualContext('Inv A', '2026-07-01');
@@ -108,12 +255,20 @@ class AssignmentDomainInvariantsTest extends TestCase
      *   company: \App\Models\Company,
      *   user: User,
      *   operator: Operator,
+     *   planningId: int,
      *   importTask: Task,
+     *   subTask: \App\Models\SubTask,
      *   workModule: WorkModule,
-     *   manualAssignmentId: int
+     *   manualAssignmentId: int|null
      * }
      */
-    private function buildManualContext(string $companyName, string $scheduledDate): array
+    private function buildManualContext(
+        string $companyName,
+        string $scheduledDate,
+        string $planningStatus = 'draft',
+        bool $assignPlanningOperator = true,
+        bool $createManualAssignment = true,
+    ): array
     {
         $this->seed(PlannerImportBaselineSeeder::class);
 
@@ -167,11 +322,14 @@ class AssignmentDomainInvariantsTest extends TestCase
             'name' => 'Inv week',
             'date_from' => $scheduledDate,
             'date_to' => $scheduledDate,
+            'status' => $planningStatus,
         ])->assertCreated()->json('data.id');
 
-        $this->postJson("/api/plannings/{$planningId}/assign-operator", [
-            'operator_id' => $operator->id,
-        ])->assertOk();
+        if ($assignPlanningOperator) {
+            $this->postJson("/api/plannings/{$planningId}/assign-operator", [
+                'operator_id' => $operator->id,
+            ])->assertOk();
+        }
 
         $workModuleId = (int) $this->postJson("/api/plannings/{$planningId}/work-modules", [
             'functional_name' => 'Módulo invariantes',
@@ -181,21 +339,26 @@ class AssignmentDomainInvariantsTest extends TestCase
 
         $workModule = WorkModule::query()->findOrFail($workModuleId);
 
-        $manualAssignmentId = (int) $this->postJson("/api/work-modules/{$workModuleId}/assignments", [
-            'task_id' => $subTask->id,
-            'operator_id' => $operator->id,
-        ])->assertCreated()->json('data.id');
+        $manualAssignmentId = null;
+        if ($createManualAssignment) {
+            $manualAssignmentId = (int) $this->postJson("/api/work-modules/{$workModuleId}/assignments", [
+                'task_id' => $subTask->id,
+                'operator_id' => $operator->id,
+            ])->assertCreated()->json('data.id');
 
-        $this->assertDatabaseHas('assignments', [
-            'id' => $manualAssignmentId,
-            'source' => Assignment::SOURCE_MANUAL,
-        ]);
+            $this->assertDatabaseHas('assignments', [
+                'id' => $manualAssignmentId,
+                'source' => Assignment::SOURCE_MANUAL,
+            ]);
+        }
 
         return [
             'company' => $company,
             'user' => $user,
             'operator' => $operator,
+            'planningId' => $planningId,
             'importTask' => $importTask,
+            'subTask' => $subTask,
             'workModule' => $workModule,
             'manualAssignmentId' => $manualAssignmentId,
         ];
