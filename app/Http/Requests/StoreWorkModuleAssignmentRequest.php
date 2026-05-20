@@ -96,7 +96,7 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
                 }),
             ],
             'operator_id' => [
-                // 'required',
+                'sometimes',
                 'nullable',
                 'integer',
                 Rule::exists('operators', 'id')->where(function ($query) use ($companyId) {
@@ -119,5 +119,37 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
                 'regex:/^#[0-9A-Fa-f]{6}$/',
             ],
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            $user = $this->user();
+            if ($user?->company_id === null) {
+                return;
+            }
+
+            $module = WorkModule::query()
+                ->forCompany((int) $user->company_id)
+                ->whereKey((int) $this->route('work_module'))
+                ->with('planning')
+                ->first();
+
+            if ($module === null) {
+                return;
+            }
+
+            $isDraftPlanning = $module->planning !== null && (string) $module->planning->status === 'draft';
+            if ($isDraftPlanning) {
+                return;
+            }
+
+            if (! $this->filled('operator_id')) {
+                $validator->errors()->add(
+                    'operator_id',
+                    'An operator is required (assign an operator to the planning or pass operator_id).',
+                );
+            }
+        });
     }
 }

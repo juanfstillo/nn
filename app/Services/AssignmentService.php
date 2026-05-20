@@ -107,10 +107,12 @@ class AssignmentService
                 ? (int) $workModule->planning->operator_id
                 : null;
         }
+        if ($operatorId === null && ! $this->canCreateWithoutOperatorInDraftPlanning($workModule)) {
+            throw ValidationException::withMessages([
+                'operator_id' => ['An operator is required (assign an operator to the planning or pass operator_id).'],
+            ]);
+        }
 
-        // --- CAMBIO APLICADO ACÁ ---
-        // Si el operario sigue siendo null, NO tiramos error. 
-        // Solo verificamos que esté activo SI ES QUE hay un operario asignado.
         if ($operatorId !== null) {
             $this->assertOperatorActiveForCompany($operatorId, $tenantId);
         }
@@ -205,6 +207,14 @@ class AssignmentService
             ->where('status', Operator::STATUS_ACTIVE)
             ->whereNull('deleted_at')
             ->firstOrFail();
+    }
+
+    private function canCreateWithoutOperatorInDraftPlanning(WorkModule $workModule): bool
+    {
+        $workModule->loadMissing('planning');
+        $planning = $workModule->planning;
+
+        return $planning !== null && (string) $planning->status === 'draft';
     }
 
     private function tenantCompanyId(): int

@@ -44,7 +44,9 @@ class AssignmentController extends Controller
             ->whereNull('deleted_at')
             ->firstOrFail();
 
+        $model->loadMissing('workModule');
         $model->delete();
+        $this->snapshotAfterAssignmentStateChange($model);
 
         return response()->noContent();
     }
@@ -243,7 +245,14 @@ class AssignmentController extends Controller
             if ($assignment->workModule !== null) {
                 $this->planningSnapshotService->saveSnapshotIfWorkModuleLinked($assignment->workModule);
             }
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $workModuleId = $assignment->work_module_id;
+            logger()->warning('Planning snapshot refresh failed after assignment state change', [
+                'assignment_id' => $assignment->id,
+                'work_module_id' => $workModuleId,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
         }
     }
 
