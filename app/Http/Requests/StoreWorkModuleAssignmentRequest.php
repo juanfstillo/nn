@@ -96,7 +96,8 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
                 }),
             ],
             'operator_id' => [
-                'required',
+                // 'required',
+                'nullable',
                 'integer',
                 Rule::exists('operators', 'id')->where(function ($query) use ($companyId) {
                     return $query

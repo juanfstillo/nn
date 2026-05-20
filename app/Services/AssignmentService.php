@@ -87,19 +87,33 @@ class AssignmentService
         $operatorId = array_key_exists('operator_id', $data) && $data['operator_id'] !== null
             ? (int) $data['operator_id']
             : null;
+        // if ($operatorId === null) {
+        //     $workModule->loadMissing('planning');
+        //     $operatorId = $workModule->planning?->operator_id !== null
+        //         ? (int) $workModule->planning->operator_id
+        //         : null;
+        // }
+        // if ($operatorId === null) {
+        //     throw ValidationException::withMessages([
+        //         'operator_id' => ['An operator is required (assign an operator to the planning or pass operator_id).'],
+        //     ]);
+        // }
+
+        // $this->assertOperatorActiveForCompany($operatorId, $tenantId);
+
         if ($operatorId === null) {
             $workModule->loadMissing('planning');
             $operatorId = $workModule->planning?->operator_id !== null
                 ? (int) $workModule->planning->operator_id
                 : null;
         }
-        if ($operatorId === null) {
-            throw ValidationException::withMessages([
-                'operator_id' => ['An operator is required (assign an operator to the planning or pass operator_id).'],
-            ]);
-        }
 
-        $this->assertOperatorActiveForCompany($operatorId, $tenantId);
+        // --- CAMBIO APLICADO ACÁ ---
+        // Si el operario sigue siendo null, NO tiramos error. 
+        // Solo verificamos que esté activo SI ES QUE hay un operario asignado.
+        if ($operatorId !== null) {
+            $this->assertOperatorActiveForCompany($operatorId, $tenantId);
+        }
 
         $duplicate = Assignment::query()
             ->where('company_id', $workModule->company_id)
