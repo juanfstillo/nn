@@ -9,6 +9,8 @@ import { PlanImport } from './components/PlanImport';
 import { Settings } from './components/Settings';
 import { Indicators } from './components/Indicators';
 import { Tetris } from './components/Tetris';
+import { Roles } from './components/Roles';
+
 import apiClient from './services/apiClient'; 
 
 function App() {
@@ -317,6 +319,7 @@ function App() {
         {currentView === 'importador' && <PlanImport />}
         {currentView === 'configuracion' && <Settings />}
         {currentView === 'indicadores' && <Indicators />}
+        {currentView === 'roles' && <Roles />}
         
         {/* --- EL COMPONENTE TETRIS AHORA RECIBE EL PLAN SELECCIONADO --- */}
         {currentView === 'tetris' && (
