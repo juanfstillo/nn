@@ -1,9 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import apiClient from '../services/apiClient';
 
-// --- EL JSON GIGANTE DE PRUEBA ---
-const MOCK_JSON_PLANNER = {"mail":"info@planner.com","name":"Carlos Gutierrez","phone":1122933542,"sectors":[{"name":"PB","subsectors":[{"name":"Recepción","tasks":[{"sector":"0","surface":"Piso liso","surfaceId":"c7d2a233-256e-4080-882f-85fa46d96375","surfaceIdReal":56,"intensity":"media","frecuency":51,"surfaceSize":120,"recommendedFrequency":54,"id":78,"subsector":"0","name":"Barrido fino de polvo y demas General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":1.15,"tiempoPorVez":574.08},{"sector":"0","surface":"Piso liso","surfaceId":"c7d2a233-256e-4080-882f-85fa46d96375","surfaceIdReal":56,"intensity":"media","frecuency":51,"surfaceSize":120,"recommendedFrequency":57,"id":81,"subsector":"0","name":"Trapeado húmedo Completo (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.06,"tiempoPorVez":29.952},{"sector":"0","surface":"Piso liso","surfaceId":"c7d2a233-256e-4080-882f-85fa46d96375","surfaceIdReal":56,"intensity":"media","frecuency":51,"surfaceSize":120,"recommendedFrequency":54,"id":84,"subsector":"0","name":"Mopeado General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.6,"tiempoPorVez":299.52000000000004},{"sector":"0","surface":"Piso madera","surfaceId":"9c617cde-837f-4c7e-a8db-776a67b706e6","surfaceIdReal":59,"intensity":"media","frecuency":61,"surfaceSize":160,"recommendedFrequency":60,"id":88,"subsector":"0","name":"Lavado de cera  (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":26,"tipo_unitario_variable":1.62,"tiempoPorVez":8760.960000000001},{"sector":"0","surface":"Piso madera","surfaceId":"9c617cde-837f-4c7e-a8db-776a67b706e6","surfaceIdReal":59,"intensity":"media","frecuency":61,"surfaceSize":160,"recommendedFrequency":60,"id":89,"subsector":"0","name":"Encerado 1ra mano (pasta) Completo (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":14,"tipo_unitario_variable":2.17,"tiempoPorVez":6319.04},{"sector":"0","surface":"Piso madera","surfaceId":"9c617cde-837f-4c7e-a8db-776a67b706e6","surfaceIdReal":59,"intensity":"media","frecuency":61,"surfaceSize":160,"recommendedFrequency":59,"id":87,"subsector":"0","name":"Encerado (pasta) madera preencerada Completo (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":14,"tipo_unitario_variable":1.04,"tiempoPorVez":3028.48},{"sector":"0","surface":"Veredas y Patios ","surfaceId":"746f90d2-b72d-49be-a036-b1cd20af2e13","surfaceIdReal":74,"intensity":"media","frecuency":51,"surfaceSize":450,"recommendedFrequency":51,"id":101,"subsector":"0","name":"Barrido de resíduos visibles General (box)","rubro":"7. Exteriores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.04,"tiempoPorVez":57.6},{"sector":"0","surface":"Veredas y Patios ","surfaceId":"746f90d2-b72d-49be-a036-b1cd20af2e13","surfaceIdReal":74,"intensity":"media","frecuency":55,"surfaceSize":450,"recommendedFrequency":55,"id":102,"subsector":"0","name":"Barrido fino de polvo y demas General (m2)","rubro":"7. Exteriores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.14,"tiempoPorVez":201.60000000000002},{"sector":"0","surface":"Macetas y Canteros","surfaceId":"4af12e8a-bd69-49a2-bdd3-cdfdc6e7e9ab","surfaceIdReal":75,"intensity":"media","frecuency":57,"surfaceSize":1,"recommendedFrequency":57,"id":104,"subsector":"0","name":"Limpieza Completo (m2)","rubro":"7. Exteriores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":2.2,"tiempoPorVez":7.040000000000001},{"sector":"0","surface":"Multibox","surfaceId":"17a611c8-71c3-4065-a9fd-d57c44517181","surfaceIdReal":69,"intensity":"media","frecuency":36,"surfaceSize":4,"recommendedFrequency":39,"id":95,"subsector":"0","name":"Repaso de limpieza y desinfección General (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.63,"tiempoPorVez":8.064},{"sector":"0","surface":"Multibox","surfaceId":"17a611c8-71c3-4065-a9fd-d57c44517181","surfaceIdReal":69,"intensity":"media","frecuency":51,"surfaceSize":4,"recommendedFrequency":51,"id":97,"subsector":"0","name":"Limpieza y desinfección Completo (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.69,"tiempoPorVez":8.831999999999999},{"sector":"0","surface":"Escalera","surfaceId":"5cc0e25c-70bf-48c3-9fcf-15adbaeceb24","surfaceIdReal":60,"intensity":"media","frecuency":55,"surfaceSize":10,"recommendedFrequency":55,"id":91,"subsector":"0","name":"Trapeado doble balde  (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.66,"tiempoPorVez":27.456000000000003}]},{"name":"Hall Ascensores","tasks":[{"sector":"0","surface":"Piso liso","surfaceId":"e1f6c24e-fa95-4801-9eda-b7ffb2716e5c","surfaceIdReal":56,"intensity":"media","frecuency":48,"surfaceSize":120,"recommendedFrequency":54,"id":84,"subsector":"1","name":"Mopeado General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.6,"tiempoPorVez":230.39999999999998},{"sector":"0","surface":"Piso liso","surfaceId":"e1f6c24e-fa95-4801-9eda-b7ffb2716e5c","surfaceIdReal":56,"intensity":"media","frecuency":51,"surfaceSize":120,"recommendedFrequency":57,"id":81,"subsector":"1","name":"Trapeado húmedo Completo (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.06,"tiempoPorVez":23.04},{"sector":"0","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"efb5fdb2-dcfc-46f7-b159-2b5cd43fb9d2","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":200,"recommendedFrequency":59,"id":108,"subsector":"1","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":102.4},{"sector":"0","surface":"Vidrios paños pequeños (hasta 1 m2)","surfaceId":"b8d54c07-7d88-41b4-81b5-98e1a3c4583c","surfaceIdReal":61,"intensity":"media","frecuency":51,"surfaceSize":10,"recommendedFrequency":58,"id":110,"subsector":"1","name":"Lavado Completo (m2)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":14,"tipo_unitario_variable":2.37,"tiempoPorVez":331.8}]},{"name":"Exteriores","tasks":[{"sector":"0","surface":"Veredas y Patios ","surfaceId":"ad47dc96-69d5-4b47-829b-62ed300af0e7","surfaceIdReal":74,"intensity":"media","frecuency":53,"surfaceSize":300,"recommendedFrequency":51,"id":101,"subsector":"2","name":"Barrido de resíduos visibles General (box)","rubro":"7. Exteriores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.04,"tiempoPorVez":38.4},{"sector":"0","surface":"Veredas y Patios ","surfaceId":"ad47dc96-69d5-4b47-829b-62ed300af0e7","surfaceIdReal":74,"intensity":"media","frecuency":59,"surfaceSize":300,"recommendedFrequency":58,"id":103,"subsector":"2","name":"Hidrolavado con camión (200 bar) Completo (m2)","rubro":"7. Exteriores","tipo_unitario_fijo":30,"tipo_unitario_variable":0.08,"tiempoPorVez":720},{"sector":"0","surface":"Veredas y Patios ","surfaceId":"ad47dc96-69d5-4b47-829b-62ed300af0e7","surfaceIdReal":74,"intensity":"media","frecuency":55,"surfaceSize":300,"recommendedFrequency":55,"id":102,"subsector":"2","name":"Barrido fino de polvo y demas General (m2)","rubro":"7. Exteriores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.14,"tiempoPorVez":134.4},{"sector":"0","surface":"Fachadas Exteriores ","surfaceId":"1232a87e-d04d-491e-9f49-a3d9e38f12fa","surfaceIdReal":76,"intensity":"media","frecuency":59,"surfaceSize":400,"recommendedFrequency":59,"id":105,"subsector":"2","name":"Cepillado General (m2)","rubro":"7. Exteriores","tipo_unitario_fijo":11,"tipo_unitario_variable":0.06,"tiempoPorVez":264}]},{"name":"Oficinas","tasks":[{"sector":"0","surface":"Oficina","surfaceId":"3ab08d32-c7d6-46cb-b548-614f52c82a93","surfaceIdReal":52,"intensity":"media","frecuency":53,"surfaceSize":200,"recommendedFrequency":53,"id":72,"subsector":"3","name":"Limpieza Completo (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.45,"tiempoPorVez":288},{"sector":"0","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"7f8dd258-fb23-4e6d-9f07-6f6c446035c8","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":20,"recommendedFrequency":59,"id":108,"subsector":"3","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":10.24},{"sector":"0","surface":"Puertas","surfaceId":"e5d68b87-f255-4648-b9eb-c0e361a5cc4a","surfaceIdReal":64,"intensity":"media","frecuency":58,"surfaceSize":4,"recommendedFrequency":57,"id":109,"subsector":"3","name":"Trapeado húmedo Completo (u)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":3.94,"tiempoPorVez":50.432},{"sector":"0","surface":"Vidrios, paños grandes (mayores a 3 m2)","surfaceId":"ef00241f-1ea2-4de7-99b8-3c7a0a0cbe87","surfaceIdReal":63,"intensity":"media","frecuency":58,"surfaceSize":400,"recommendedFrequency":58,"id":112,"subsector":"3","name":"Lavado Completo (m2)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":14,"tipo_unitario_variable":0.89,"tiempoPorVez":4984},{"sector":"0","surface":"Piso liso","surfaceId":"0aad4ab2-40f8-4e63-908d-edea17f1e5d8","surfaceIdReal":56,"intensity":"media","frecuency":51,"surfaceSize":20,"recommendedFrequency":54,"id":78,"subsector":"3","name":"Barrido fino de polvo y demas General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":1.15,"tiempoPorVez":73.6},{"sector":"0","surface":"Piso liso","surfaceId":"0aad4ab2-40f8-4e63-908d-edea17f1e5d8","surfaceIdReal":56,"intensity":"media","frecuency":54,"surfaceSize":20,"recommendedFrequency":51,"id":80,"subsector":"3","name":"Trapeado húmedo General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.04,"tiempoPorVez":2.56}]}]},{"name":"1er Piso","subsectors":[{"name":"Oficians ala Oeste","tasks":[{"sector":"1","surface":"Oficina","surfaceId":"73e5a81a-28e2-49ff-93d4-711e55713782","surfaceIdReal":52,"intensity":"media","frecuency":55,"surfaceSize":2100,"recommendedFrequency":53,"id":72,"subsector":"0","name":"Limpieza Completo (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.45,"tiempoPorVez":3024},{"sector":"1","surface":"Oficina","surfaceId":"73e5a81a-28e2-49ff-93d4-711e55713782","surfaceIdReal":52,"intensity":"media","frecuency":54,"surfaceSize":2100,"recommendedFrequency":54,"id":75,"subsector":"0","name":"Limpieza General (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.23,"tiempoPorVez":1545.6000000000001},{"sector":"1","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"e9c0d0f1-cb56-4885-bebd-658926d68b43","surfaceIdReal":65,"intensity":"media","frecuency":60,"surfaceSize":500,"recommendedFrequency":59,"id":108,"subsector":"0","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":256},{"sector":"1","surface":"Vidrios, paños grandes (mayores a 3 m2)","surfaceId":"4a4d7159-2dc4-49e7-bfa5-3e759efe9fbc","surfaceIdReal":63,"intensity":"media","frecuency":61,"surfaceSize":300,"recommendedFrequency":58,"id":112,"subsector":"0","name":"Lavado Completo (m2)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":14,"tipo_unitario_variable":0.89,"tiempoPorVez":3738}]},{"name":"Oficinas ala Este","tasks":[{"sector":"1","surface":"Oficina","surfaceId":"380c78a3-663d-43c0-a8a0-c72bdb1147dc","surfaceIdReal":52,"intensity":"media","frecuency":54,"surfaceSize":2100,"recommendedFrequency":54,"id":75,"subsector":"1","name":"Limpieza General (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.23,"tiempoPorVez":1545.6000000000001},{"sector":"1","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"9c8c28ea-8646-468e-8bad-8486c4d99870","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":500,"recommendedFrequency":59,"id":108,"subsector":"1","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":256},{"sector":"1","surface":"Vidrios, paños grandes (mayores a 3 m2)","surfaceId":"20413cbf-1bad-4f5a-ac1c-b35430d3e2ec","surfaceIdReal":63,"intensity":"media","frecuency":59,"surfaceSize":300,"recommendedFrequency":58,"id":112,"subsector":"1","name":"Lavado Completo (m2)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":14,"tipo_unitario_variable":0.89,"tiempoPorVez":3738}]},{"name":"Sanitarios","tasks":[{"sector":"1","surface":"Multibox","surfaceId":"d2aee43f-8103-4161-9601-693f74c404d5","surfaceIdReal":69,"intensity":"media","frecuency":31,"surfaceSize":12,"recommendedFrequency":39,"id":95,"subsector":"2","name":"Repaso de limpieza y desinfección General (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.63,"tiempoPorVez":24.192000000000004},{"sector":"1","surface":"Multibox","surfaceId":"d2aee43f-8103-4161-9601-693f74c404d5","surfaceIdReal":69,"intensity":"media","frecuency":55,"surfaceSize":12,"recommendedFrequency":51,"id":97,"subsector":"2","name":"Limpieza y desinfección Completo (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.69,"tiempoPorVez":26.496000000000002}]},{"name":"Recepción y Hall Ascensores","tasks":[{"sector":"1","surface":"Piso liso","surfaceId":"33908f08-2c80-4882-b63c-e4250a2b882e","surfaceIdReal":56,"intensity":"media","frecuency":51,"surfaceSize":200,"recommendedFrequency":54,"id":84,"subsector":"3","name":"Mopeado General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.6,"tiempoPorVez":384},{"sector":"1","surface":"Piso liso","surfaceId":"33908f08-2c80-4882-b63c-e4250a2b882e","surfaceIdReal":56,"intensity":"media","frecuency":55,"surfaceSize":200,"recommendedFrequency":57,"id":81,"subsector":"3","name":"Trapeado húmedo Completo (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.06,"tiempoPorVez":38.4},{"sector":"1","surface":"Escritorio (c/ elementos) y silla","surfaceId":"a5f4f189-080b-40b5-aae2-b989d83a72aa","surfaceIdReal":66,"intensity":"media","frecuency":51,"surfaceSize":2,"recommendedFrequency":51,"id":92,"subsector":"3","name":"Trapeado húmedo General (cant puestos)","rubro":"4. Mobiliario administrativo","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.7,"tiempoPorVez":4.4799999999999995},{"sector":"1","surface":"Cesto / tacho chico (45 x 60 cm)","surfaceId":"0fa8ae75-55e0-4fd3-8ba8-fa7e1986c882","surfaceIdReal":67,"intensity":"media","frecuency":51,"surfaceSize":2,"recommendedFrequency":51,"id":93,"subsector":"3","name":"Vaciado/ cambio bolsas  (u)","rubro":"4. Mobiliario administrativo","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.3,"tiempoPorVez":1.92},{"sector":"1","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"86e3ea51-db97-4507-a23b-f9b9f856d6fb","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":50,"recommendedFrequency":59,"id":108,"subsector":"3","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":25.6}]}]},{"name":"2do Piso","subsectors":[{"name":"Oficinas ala Oeste","tasks":[{"sector":"2","surface":"Oficina","surfaceId":"555bd77e-eee4-46ab-8819-1fd3b707047b","surfaceIdReal":52,"intensity":"media","frecuency":55,"surfaceSize":2100,"recommendedFrequency":53,"id":72,"subsector":"0","name":"Limpieza Completo (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.45,"tiempoPorVez":3024},{"sector":"2","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"acd4d1e2-6a31-4727-97e6-6e44ae670e65","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":500,"recommendedFrequency":59,"id":108,"subsector":"0","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":256},{"sector":"2","surface":"Vidrios, paños grandes (mayores a 3 m2)","surfaceId":"6ddad467-a607-4e70-881d-352496eddda1","surfaceIdReal":63,"intensity":"media","frecuency":58,"surfaceSize":300,"recommendedFrequency":58,"id":112,"subsector":"0","name":"Lavado Completo (m2)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":14,"tipo_unitario_variable":0.89,"tiempoPorVez":3738},{"sector":"2","surface":"Individual (o discapacitados) uso múltiple","surfaceId":"c49f54da-df18-4c52-91ac-5e280120e412","surfaceIdReal":70,"intensity":"media","frecuency":48,"surfaceSize":1,"recommendedFrequency":36,"id":98,"subsector":"0","name":"Repaso con desinfección  (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.55,"tiempoPorVez":1.7600000000000002},{"sector":"2","surface":"Individual (o discapacitados) uso múltiple","surfaceId":"c49f54da-df18-4c52-91ac-5e280120e412","surfaceIdReal":70,"intensity":"media","frecuency":51,"surfaceSize":1,"recommendedFrequency":51,"id":100,"subsector":"0","name":"Limpieza y desinfección Completo (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":1.95,"tiempoPorVez":6.24}]},{"name":"Oficinas ala Este","tasks":[{"sector":"2","surface":"Oficina","surfaceId":"3bf87f58-4f16-4f81-8c9a-cf381c1f1f7a","surfaceIdReal":52,"intensity":"media","frecuency":55,"surfaceSize":2000,"recommendedFrequency":53,"id":72,"subsector":"1","name":"Limpieza Completo (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.45,"tiempoPorVez":2880},{"sector":"2","surface":"Oficina","surfaceId":"3bf87f58-4f16-4f81-8c9a-cf381c1f1f7a","surfaceIdReal":52,"intensity":"media","frecuency":54,"surfaceSize":2000,"recommendedFrequency":54,"id":75,"subsector":"1","name":"Limpieza General (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.23,"tiempoPorVez":1472},{"sector":"2","surface":"Kitchenette","surfaceId":"f089d158-f23f-4f7a-b04c-c5069e0a1b33","surfaceIdReal":55,"intensity":"media","frecuency":48,"surfaceSize":5,"recommendedFrequency":51,"id":74,"subsector":"1","name":"Limpieza General (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":1.1,"tiempoPorVez":17.6},{"sector":"2","surface":"Directorio","surfaceId":"8265fabf-93b5-4901-a784-23ea40a4e24a","surfaceIdReal":53,"intensity":"media","frecuency":51,"surfaceSize":200,"recommendedFrequency":54,"id":73,"subsector":"1","name":" Limpieza Completo (m2)","rubro":"6. Ambientes adm. (c/ pisos lisos y mobiliarios)","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.61,"tiempoPorVez":390.4},{"sector":"2","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"3aeec4a5-db13-437c-9659-cc47ce2dfeee","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":500,"recommendedFrequency":59,"id":108,"subsector":"1","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":256},{"sector":"2","surface":"Vidrios, paños grandes (mayores a 3 m2)","surfaceId":"00176796-582f-4e10-9231-2d0c58be218e","surfaceIdReal":63,"intensity":"media","frecuency":58,"surfaceSize":300,"recommendedFrequency":58,"id":112,"subsector":"1","name":"Lavado Completo (m2)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":14,"tipo_unitario_variable":0.89,"tiempoPorVez":3738}]},{"name":"Recpeción y  Hall Ascenosres","tasks":[{"sector":"2","surface":"Piso liso","surfaceId":"34575887-a0e1-4b77-8e6e-2f3aaf68944c","surfaceIdReal":56,"intensity":"media","frecuency":54,"surfaceSize":250,"recommendedFrequency":54,"id":84,"subsector":"2","name":"Mopeado General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.6,"tiempoPorVez":480},{"sector":"2","surface":"Piso liso","surfaceId":"34575887-a0e1-4b77-8e6e-2f3aaf68944c","surfaceIdReal":56,"intensity":"media","frecuency":54,"surfaceSize":250,"recommendedFrequency":51,"id":80,"subsector":"2","name":"Trapeado húmedo General (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.04,"tiempoPorVez":32},{"sector":"2","surface":"Escalera","surfaceId":"04b146ec-24c6-48c6-89ce-3cc7fda1cce7","surfaceIdReal":60,"intensity":"media","frecuency":55,"surfaceSize":50,"recommendedFrequency":55,"id":91,"subsector":"2","name":"Trapeado doble balde  (m2)","rubro":"2. Pisos interiores","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.66,"tiempoPorVez":105.60000000000001},{"sector":"2","surface":"Cañería o ducto suspendido (hasta 3 m)","surfaceId":"af16afe5-24ca-4d49-8ba2-f0bcda69c2bf","surfaceIdReal":65,"intensity":"media","frecuency":59,"surfaceSize":50,"recommendedFrequency":59,"id":108,"subsector":"2","name":"Cepillado liviano General (ml)","rubro":"3. Aberturas, paredes y Cielo rasos","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.16,"tiempoPorVez":25.6}]},{"name":"Sanitarios","tasks":[{"sector":"2","surface":"Multibox","surfaceId":"68cd50cd-e293-46d2-be45-51c084d1bcb4","surfaceIdReal":69,"intensity":"media","frecuency":33,"surfaceSize":12,"recommendedFrequency":39,"id":95,"subsector":"3","name":"Repaso de limpieza y desinfección General (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.63,"tiempoPorVez":24.192000000000004},{"sector":"2","surface":"Multibox","surfaceId":"68cd50cd-e293-46d2-be45-51c084d1bcb4","surfaceIdReal":69,"intensity":"media","frecuency":55,"surfaceSize":12,"recommendedFrequency":51,"id":97,"subsector":"3","name":"Limpieza y desinfección Completo (box)","rubro":"5. Ambiente Sanitarios","tipo_unitario_fijo":3.2,"tipo_unitario_variable":0.69,"tiempoPorVez":26.496000000000002}]}]}],"usuario":"Edificio PLANNER 4","is_validated":true,"location":"Casa Central PLANNER","workTitle":"Jefe de Compras"};
-
 // --- UTILIDADES DE FECHA ---
 const getDateForDayIndex = (dateFromStr, dayIndexOffset) => {
   if (!dateFromStr) return '';
@@ -37,9 +34,8 @@ const getColorForTask = (taskId) => {
   return TASK_COLORS[hash % TASK_COLORS.length];
 };
 
-// --- AJUSTE VISUAL PARA LA SIMULACIÓN ---
-// Los tiempos en el JSON son astronómicos. Reducimos el factor para que los bloques no rompan la pantalla.
-const PIXELS_PER_MINUTE = 0.02; 
+// --- AJUSTE VISUAL (4hs son exactamente la mitad de 8hs) ---
+const PIXELS_PER_MINUTE = 0.5; // 8hs (480m) = 240px | 4hs (240m) = 120px
 
 // --- SELECTOR ESTILO SELECT2 ---
 const SearchableSelect = ({ options, value, onChange, placeholder = "Buscar..." }) => {
@@ -94,35 +90,28 @@ export const Tetris = ({ activePlanning, onBack }) => {
     try {
       setLoading(true);
       
-      // 1. OBTENEMOS OPERADORES Y EL PLAN DE TRABAJO DEL BACKEND (Esto sigue igual)
-      const [opsRes, planRes] = await Promise.all([
+      const [opsRes, planRes, tasksRes] = await Promise.all([
         apiClient.get('/operators'),
-        apiClient.get(`/plannings/${activePlanning.id}/full`)
+        apiClient.get(`/plannings/${activePlanning.id}/full`),
+        apiClient.get('/tasks') 
       ]);
       setOperators(opsRes.data?.data || opsRes.data || []);
       
-      // 2. EXTRAEMOS LAS TAREAS DIRECTAMENTE DEL JSON SIMULADO
-      const flatTasks = [];
-      MOCK_JSON_PLANNER.sectors.forEach(sector => {
-        sector.subsectors.forEach(sub => {
-          sub.tasks.forEach(task => {
-            flatTasks.push({
-              ...task,
-              task_name: `${task.name} - ${sector.name} ${sub.name}` // Nombre compuesto para que sea fácil de identificar
-            });
-          });
-        });
-      });
+      // TAREAS DEL CATÁLOGO (sub_tasks con sector/subsector)
+      const rawTasks = tasksRes.data?.data || tasksRes.data || [];
+      const flatTasks = rawTasks.map(t => ({
+        ...t,
+        task_name: `${t.name} - ${t.sector} ${t.subsector}`.trim()
+      }));
       setCatalogTasks(flatTasks);
 
-      // 3. MAPEO DE MÓDULOS DEL BACKEND CON LAS TAREAS DEL JSON
       const fullData = planRes.data?.data || planRes.data || {};
       const serverModules = (fullData.work_modules || []).map(mod => ({
         ...mod,
         assignments: (mod.assignments || []).map(a => {
           const matchedId = a.sub_task_id || a.task_id;
           const p = flatTasks.find(t => String(t.id) === String(matchedId));
-          const taskTime = p?.tiempoPorVez || 0; 
+          const taskTime = p?.tiempoPorVez || 0;
 
           return { 
             ...a, 
@@ -136,7 +125,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
       setModules(serverModules);
       
       if (flatTasks.length > 0 && (!selectedTaskId || !preserveSelection)) {
-         setSelectedTaskId(flatTasks[0].id.toString());
+        setSelectedTaskId(flatTasks[0].id.toString());
       }
     } catch (err) { console.error(err); } finally { setLoading(false); }
   };
@@ -147,8 +136,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
     const currentTask = catalogTasks.find(t => String(t.id) === String(selectedTaskId));
     if (!currentTask) return setDraggableBricks([]);
     
-    // Leemos la frecuencia directamente del JSON simulado
-    const rawFreq = parseInt(currentTask.frecuency || 0);
+    const rawFreq = parseInt(currentTask.frecuencia || 0);
     const freq = rawFreq > 0 ? rawFreq : 0;
     
     let assigned = 0;
@@ -241,7 +229,6 @@ export const Tetris = ({ activePlanning, onBack }) => {
     if (!window.confirm(`¿Eliminar la fila "${row.name}"? Las tareas volverán al banco de origen.`)) return;
     
     const idsToDelete = row.originalModules.map(m => m.id);
-    
     setModules(prev => prev.filter(m => !idsToDelete.includes(m.id))); 
     
     try {
@@ -260,7 +247,6 @@ export const Tetris = ({ activePlanning, onBack }) => {
 
   const handleAssignWeeklyOperator = async (row, operatorId) => {
     const idsToUpdate = row.originalModules.map(m => m.id);
-    
     setModules(prev => prev.map(m => idsToUpdate.includes(m.id) ? { ...m, operator_id: parseInt(operatorId) || null } : m));
     
     try {
@@ -294,8 +280,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
     setIsSavingOrder(true);
 
     try {
-        console.log("SIMULACIÓN BACKEND", { payload: { ordered_assignment_ids: orderedIds } });
-        await new Promise(resolve => setTimeout(resolve, 500));
+        await apiClient.put(`/work-modules/${moduleId}/reorder`, { ordered_assignment_ids: orderedIds });
         setZoomedModule(null); 
     } catch (err) { alert("Error al guardar el nuevo orden."); } finally { setIsSavingOrder(false); }
   };
@@ -322,13 +307,8 @@ export const Tetris = ({ activePlanning, onBack }) => {
     setModules(prev => prev.map(mod => mod.id === targetModuleId ? { ...mod, assignments: [...mod.assignments, tempTask] } : mod));
 
     try {
-      const payload = {
-          task_id: brick.originalTaskId
-      };
-
-      if (target.operator_id) {
-          payload.operator_id = parseInt(target.operator_id);
-      }
+      const payload = { task_id: brick.originalTaskId };
+      if (target.operator_id) { payload.operator_id = parseInt(target.operator_id); }
 
       const res = await apiClient.post(`/work-modules/${targetModuleId}/assignments`, payload);
       
@@ -372,7 +352,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
         <div><h2 className="text-xl font-black text-gray-800 flex items-center gap-2"><button onClick={onBack} className="text-gray-300 hover:text-black">←</button> Tetris Operativo</h2><p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{activePlanning.name}</p></div>
         <div className="flex gap-2">
             <button onClick={() => setCreatingMod({ hours: 8, name: '' })} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all">+ Semana de 8hs</button>
-            <button onClick={() => setCreatingMod({ hours: 4, name: '' })} className="bg-gray-800 hover:bg-black text-white px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all">+ Semana de 4hs</button>
+            <button onClick={() => setCreatingMod({ hours: 4, name: '' })} className="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all">+ Semana de 4hs</button>
         </div>
       </div>
 
@@ -456,10 +436,15 @@ export const Tetris = ({ activePlanning, onBack }) => {
                 {/* Filas de Turnos */}
                 {weeklyRows.map(row => {
                     const isCollapsed = collapsedRows[row.id];
+                    const is4Hours = row.duration_hours === 4;
+                    // --- AQUÍ APLICAMOS EL COLOR AZUL EN VEZ DEL NEGRO PARA EL TURNO DE 8H ---
+                    const rowBgColor = is4Hours ? 'bg-green-700' : 'bg-blue-600';
+                    const badgeTextColor = is4Hours ? 'text-green-200' : 'text-blue-200';
                     
                     return (
                     <div key={row.id} className="flex bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden group/row transition-all">
-                        <div className="w-44 bg-gestiona-dark flex flex-col justify-between shrink-0 overflow-hidden relative border-r border-gray-200">
+                        {/* PANEL LATERAL DE LA FILA (COLOR DINÁMICO) */}
+                        <div className={`w-44 flex flex-col justify-between shrink-0 overflow-hidden relative border-r border-gray-200 ${rowBgColor}`}>
                             <div className="p-3 z-10 relative">
                                 <div className="flex justify-between items-start mb-1">
                                     <h5 className="font-black text-white text-sm leading-tight break-words pr-1" title={row.name}>{row.name}</h5>
@@ -467,13 +452,13 @@ export const Tetris = ({ activePlanning, onBack }) => {
                                         <svg className={`w-3 h-3 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
                                     </button>
                                 </div>
-                                <p className="text-[9px] text-blue-300 font-black uppercase tracking-widest mb-2">Turno {row.duration_hours}H</p>
+                                <p className={`text-[9px] font-black uppercase tracking-widest mb-2 ${badgeTextColor}`}>Turno {row.duration_hours}H</p>
                                 
                                 <div className="bg-black/20 rounded p-1.5 border border-white/10">
                                     <select
                                         value={row.operator_id || ''}
                                         onChange={(e) => handleAssignWeeklyOperator(row, e.target.value)}
-                                        className="w-full text-[10px] font-black text-white bg-transparent outline-none cursor-pointer truncate appearance-none hover:text-blue-300 transition-colors"
+                                        className="w-full text-[10px] font-black text-white bg-transparent outline-none cursor-pointer truncate appearance-none hover:text-white/70 transition-colors"
                                     >
                                         <option value="" className="text-gray-500">Sin Operario</option>
                                         {operators.map(op => <option key={op.id} value={op.id} className="text-gray-800">{op.name}</option>)}
@@ -490,6 +475,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
                                 {row.modulesByDay.map((mod, idx) => {
                                     if (!mod) return <div key={idx} className="flex-1 bg-gray-50 flex items-center justify-center p-2 text-center text-[9px] font-bold text-gray-300">Fuera de rango</div>;
 
+                                    // AQUÍ SE CALCULA LA ALTURA EXACTA (4hs será exactamente la mitad de 8hs)
                                     const moduleHeightPixels = (mod.duration_hours * 60) * PIXELS_PER_MINUTE;
                                     const usedMinutes = mod.assignments.reduce((acc, a) => acc + (a.time || 0), 0);
                                     const isOverbooked = usedMinutes > (mod.duration_hours * 60);
@@ -510,7 +496,7 @@ export const Tetris = ({ activePlanning, onBack }) => {
                                         
                                         <div 
                                             className="p-1 flex flex-col gap-1 overflow-y-auto"
-                                            style={{ minHeight: `${moduleHeightPixels}px` }}
+                                            style={{ height: `${moduleHeightPixels}px` }}
                                         >
                                             {mod.assignments.map(a => (
                                                 <div 
