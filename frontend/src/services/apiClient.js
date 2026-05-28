@@ -10,22 +10,24 @@ const apiClient = axios.create({
   baseURL,
   headers: {
     'Content-Type': 'application/json',
+    'Accept': 'application/json', // <-- CRÍTICO PARA LARAVEL SANCTUM
   },
 });
 
-// --- INTERCEPTOR DE PETICIONES (REQUEST) ---
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('auth_token');
+    let token = localStorage.getItem('auth_token');
     
-    if (token) {
+    
+    if (token && token !== 'undefined' && token !== 'null') {
+      token = token.replace(/['"]+/g, '');
       config.headers.Authorization = `Bearer ${token}`;
     }
     
     return config;
   },
   (error) => Promise.reject(error)
-);
+)
 
 // --- INTERCEPTOR DE RESPUESTAS (RESPONSE) ---
 apiClient.interceptors.response.use(
@@ -34,6 +36,13 @@ apiClient.interceptors.response.use(
     
     if (error.response?.status === 401) {
       localStorage.removeItem('auth_token');
+      // Ahora sí devuelve un error claro de autenticación
+      return Promise.reject({
+        code: 'UNAUTHENTICATED',
+        message: 'Tu sesión ha expirado o es inválida. Por favor, vuelve a iniciar sesión.',
+        details: null,
+        status: 401,
+      });
     }
 
     // 1. Formateo de errores ESTÁNDAR de nuestra API (los que usan el sobre 'error')
@@ -47,8 +56,7 @@ apiClient.interceptors.response.use(
       });
     }
 
-    // 2. NUEVO: Formateo de errores del IMPORTADOR (usan 'errors' directo)
-    // Esto es lo que permite que PlanImport.jsx lea el motivo real del rechazo
+    // 2. Formateo de errores del IMPORTADOR
     if (error.response?.data?.errors || error.response?.data?.schema_version) {
       return Promise.reject({
         code: 'IMPORT_ERROR',
@@ -58,7 +66,17 @@ apiClient.interceptors.response.use(
       });
     }
 
-    // 3. Error genérico de red 
+    // 3. NUEVO: Formateo de mensajes nativos de Laravel (Como el Unauthenticated)
+    if (error.response?.data?.message) {
+      return Promise.reject({
+        code: 'LARAVEL_ERROR',
+        message: error.response.data.message,
+        details: null,
+        status: error.response.status,
+      });
+    }
+
+    // 4. Error genérico de red (Si el servidor está apagado)
     return Promise.reject({
       code: 'NETWORK_ERROR',
       message: 'Could not reach the server.',

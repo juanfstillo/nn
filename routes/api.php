@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PlanningMetricsController;
 use App\Http\Controllers\Api\ReadyController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\WorkModuleController;
+use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -90,3 +91,7 @@ Route::prefix('planner')->group(function () {
 Route::get('/companies', [CompanyController::class, 'index']);
 Route::get('/companies/{companyId}/locations', [CompanyController::class, 'locations']);
 Route::get('/locations/{locationId}/areas', [LocationController::class, 'areas']);
+
+//Update password
+Route::get('/me', [ProfileController::class, 'show']);
+Route::post('/me/password', [ProfileController::class, 'updatePassword']);
