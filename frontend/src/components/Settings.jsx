@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
+import apiClient from '../services/apiClient'; // Importamos tu cliente API real
 
 export const Settings = () => {
-  // Estado para los datos del usuario (Simulando lo que traería el backend)
+  // Estado para los datos del usuario
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
@@ -12,28 +13,21 @@ export const Settings = () => {
     confirm: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState({ type: '', message: '' }); // type: 'success' | 'error'
+  const [feedback, setFeedback] = useState({ type: '', message: '' }); 
 
-  // 1. Simular la carga de los datos del perfil al entrar
+  // 1. Cargar datos del perfil REALES desde el backend
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         setLoadingProfile(true);
-        // Aquí irá tu fetch real en el futuro: await fetch(`${import.meta.env.VITE_API_URL}/api/me`)
-        
-        // Simulamos la respuesta del servidor
-        setTimeout(() => {
-          setProfile({
-            name: 'Administrador Principal',
-            email: 'admin@admin.com',
-            role: 'Super Admin',
-            company: 'Gestiona Central',
-            joined: 'Octubre 2025'
-          });
-          setLoadingProfile(false);
-        }, 800);
+        // Le pegamos al endpoint que armamos en ProfileController
+
+        const res = await apiClient.get('/me');   
+        setProfile(res.data?.data || res.data);
       } catch (error) {
+        console.error("Error fetching profile:", error);
         setFeedback({ type: 'error', message: 'Error al cargar el perfil.' });
+      } finally {
         setLoadingProfile(false);
       }
     };
@@ -41,12 +35,11 @@ export const Settings = () => {
     fetchProfile();
   }, []);
 
-  // 2. Manejar los cambios en los inputs de contraseña
   const handlePasswordChange = (e) => {
     setPasswords({ ...passwords, [e.target.name]: e.target.value });
   };
 
-  // 3. Enviar el formulario de cambio de contraseña
+  // 3. Enviar el formulario de cambio de contraseña al backend
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setFeedback({ type: '', message: '' });
@@ -64,17 +57,28 @@ export const Settings = () => {
 
     try {
       setIsSubmitting(true);
-      // Aquí irá tu POST al backend: await fetch(`${import.meta.env.VITE_API_URL}/api/me/password`, { method: 'POST', body: ... })
       
-      // Simulamos la petición
-      setTimeout(() => {
-        setFeedback({ type: 'success', message: '¡Contraseña actualizada con éxito!' });
-        setPasswords({ current: '', new: '', confirm: '' }); // Limpiamos el formulario
-        setIsSubmitting(false);
-      }, 1000);
+      // Hacemos el POST real mandando las 3 claves
+      await apiClient.post('/me/password', {
+        current: passwords.current,
+        new: passwords.new,
+        confirm: passwords.confirm
+      });
+      
+      // Si pasa de acá, el backend devolvió un 200 OK
+      setFeedback({ type: 'success', message: '¡Contraseña actualizada con éxito!' });
+      setPasswords({ current: '', new: '', confirm: '' }); 
 
     } catch (error) {
-      setFeedback({ type: 'error', message: 'Hubo un error al actualizar la contraseña.' });
+      // Capturamos los errores de validación del backend (ej: clave actual incorrecta)
+      const errorMsg = error.response?.data?.errors?.current?.[0] 
+                    || error.response?.data?.errors?.new?.[0]
+                    || error.response?.data?.message 
+                    || error.message 
+                    || 'Hubo un error al actualizar la contraseña.';
+      
+      setFeedback({ type: 'error', message: errorMsg });
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -96,8 +100,8 @@ export const Settings = () => {
         <div className="md:col-span-1 space-y-6">
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center text-center">
             {/* Avatar circular */}
-            <div className="w-24 h-24 bg-gestiona-green text-gestiona-dark text-3xl font-black rounded-full flex items-center justify-center mb-4 shadow-inner">
-              {profile?.name.charAt(0)}
+            <div className="w-24 h-24 bg-gestiona-green text-gestiona-dark text-3xl font-black rounded-full flex items-center justify-center mb-4 shadow-inner uppercase">
+              {profile?.name ? profile.name.charAt(0) : '?'}
             </div>
             <h3 className="font-bold text-lg text-gestiona-dark">{profile?.name}</h3>
             <span className="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-bold uppercase tracking-wide mt-2 border border-gray-200">
@@ -107,7 +111,7 @@ export const Settings = () => {
             <div className="w-full mt-6 pt-6 border-t border-gray-100 text-left space-y-3">
               <div>
                 <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-1">Email</p>
-                <p className="text-sm font-medium text-gray-800">{profile?.email}</p>
+                <p className="text-sm font-medium text-gray-800 break-all">{profile?.email}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-1">Empresa</p>
@@ -131,7 +135,7 @@ export const Settings = () => {
 
             {/* Mensajes de Feedback */}
             {feedback.message && (
-              <div className={`mb-6 p-4 rounded-md text-sm font-bold border-l-4 shadow-sm ${
+              <div className={`mb-6 p-4 rounded-md text-sm font-bold border-l-4 shadow-sm animate-fade-in-up ${
                 feedback.type === 'success' 
                   ? 'bg-green-50 text-green-800 border-green-500' 
                   : 'bg-red-50 text-red-800 border-red-500'
