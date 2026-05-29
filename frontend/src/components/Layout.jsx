@@ -28,12 +28,14 @@ export const Layout = ({ children, currentView, onNavigate }) => {
     return () => clearInterval(interval);
   }, []);
 
+  // --- ACÁ AGREGAMOS EL ÍTEM DE ROLES ---
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard' },
     { id: 'indicadores', label: 'Indicadores' },
     { id: 'asignaciones', label: 'Mis Asignaciones' },
     { id: 'empresas', label: 'Empresas' },
     { id: 'operarios', label: 'Operarios' },
+    { id: 'roles', label: 'Roles' },
     { id: 'importador', label: 'Importar Plan' },
     { id: 'configuracion', label: 'Configuración' },
   ];

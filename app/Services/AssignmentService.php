@@ -87,6 +87,20 @@ class AssignmentService
         $operatorId = array_key_exists('operator_id', $data) && $data['operator_id'] !== null
             ? (int) $data['operator_id']
             : null;
+        // if ($operatorId === null) {
+        //     $workModule->loadMissing('planning');
+        //     $operatorId = $workModule->planning?->operator_id !== null
+        //         ? (int) $workModule->planning->operator_id
+        //         : null;
+        // }
+        // if ($operatorId === null) {
+        //     throw ValidationException::withMessages([
+        //         'operator_id' => ['An operator is required (assign an operator to the planning or pass operator_id).'],
+        //     ]);
+        // }
+
+        // $this->assertOperatorActiveForCompany($operatorId, $tenantId);
+
         if ($operatorId === null) {
             $workModule->loadMissing('planning');
             $operatorId = $workModule->planning?->operator_id !== null
