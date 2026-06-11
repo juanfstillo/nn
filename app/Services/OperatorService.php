@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\CompanyMembership;
 use App\Models\Operator;
+use App\Models\Role;
 use App\Models\User;
+use App\Support\CompanyContext;
+use App\Support\RoleCatalog;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class OperatorService
 {
@@ -43,20 +47,28 @@ class OperatorService
     }
 
     /**
+     * Creates the roster row and provisions its login identity: a user
+     * (invited, no password until activation) plus an Operario membership.
+     *
      * @param  array<string, mixed>  $data
      */
     public function create(array $data): Operator
     {
         $companyId = $this->tenantCompanyId();
 
-        return Operator::query()->create([
-            'company_id' => $companyId,
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'dni' => $data['dni'],
-            'phone' => $data['phone'] ?? null,
-            'status' => $data['status'] ?? Operator::STATUS_ACTIVE,
-        ]);
+        return DB::transaction(function () use ($companyId, $data) {
+            $user = $this->provisionUser($companyId, $data['name'], $data['email']);
+
+            return Operator::query()->create([
+                'company_id' => $companyId,
+                'user_id' => $user->id,
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'dni' => $data['dni'],
+                'phone' => $data['phone'] ?? null,
+                'status' => $data['status'] ?? Operator::STATUS_ACTIVE,
+            ]);
+        });
     }
 
     /**
@@ -66,10 +78,22 @@ class OperatorService
     {
         $operator = $this->findForTenantOrFail($operatorId);
 
-        $operator->fill($data);
-        $operator->save();
+        return DB::transaction(function () use ($operator, $data) {
+            $operator->fill($data);
 
-        return $operator->refresh();
+            if ($operator->isDirty('email') || $operator->user_id === null) {
+                $user = $this->provisionUser(
+                    (int) $operator->company_id,
+                    $operator->name,
+                    $operator->email,
+                );
+                $operator->user_id = $user->id;
+            }
+
+            $operator->save();
+
+            return $operator->refresh();
+        });
     }
 
     public function delete(int $operatorId): void
@@ -84,6 +108,38 @@ class OperatorService
             ->firstOrFail();
     }
 
+    private function provisionUser(int $companyId, string $name, string $email): User
+    {
+        $user = User::query()->where('email', $email)->first();
+
+        if ($user === null) {
+            $user = User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => null,
+                'company_id' => $companyId,
+            ]);
+        }
+
+        $operarioRoleId = Role::query()->where('slug', RoleCatalog::OPERARIO)->value('id');
+
+        if ($operarioRoleId !== null) {
+            $membership = CompanyMembership::withTrashed()->firstOrNew([
+                'user_id' => $user->id,
+                'role_id' => $operarioRoleId,
+                'company_id' => $companyId,
+            ]);
+
+            if ($membership->trashed()) {
+                $membership->restore();
+            } elseif (! $membership->exists) {
+                $membership->save();
+            }
+        }
+
+        return $user;
+    }
+
     /**
      * @return Builder<Operator>
      */
@@ -94,12 +150,12 @@ class OperatorService
 
     private function tenantCompanyId(): int
     {
-        /** @var User|null $user */
-        $user = Auth::user();
-        if ($user === null || $user->company_id === null) {
+        $context = CompanyContext::current();
+
+        if ($context === null) {
             throw new AuthorizationException('Company scope required.');
         }
 
-        return (int) $user->company_id;
+        return $context->companyId();
     }
 }

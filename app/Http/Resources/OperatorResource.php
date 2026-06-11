@@ -20,6 +20,7 @@ class OperatorResource extends JsonResource
         return [
             'id' => $this->id,
             'company_id' => $this->company_id,
+            'user_id' => $this->user_id,
             'name' => $this->name,
             'email' => $this->email,
             'dni' => $this->dni,

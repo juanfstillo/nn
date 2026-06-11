@@ -31,7 +31,7 @@ Route::get('/ready', ReadyController::class);
 
 Route::post('/auth/token', [AuthTokenController::class, 'store']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'company.context'])->group(function () {
     Route::post('/plans/import', PlanImportController::class);
 
     Route::get('/operators', [OperatorController::class, 'index']);

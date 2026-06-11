@@ -8,10 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkAssignmentRequest;
 use App\Http\Requests\MoveAssignmentRequest;
 use App\Models\Assignment;
+use App\Models\Operator;
 use App\Models\Planning;
 use App\Services\AssignmentBulkService;
 use App\Services\AssignmentExecutionService;
 use App\Services\PlanningSnapshotService;
+use App\Support\CompanyContext;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,9 +36,7 @@ class AssignmentController extends Controller
 
     public function destroy(Request $request, int $assignment): JsonResponse
     {
-        $this->requireCompanyId($request);
-
-        $companyId = (int) $request->user()->company_id;
+        $companyId = $this->requireCompanyId($request);
 
         $model = Assignment::query()
             ->where('company_id', $companyId)
@@ -53,9 +53,7 @@ class AssignmentController extends Controller
 
     public function move(MoveAssignmentRequest $request, int $assignment): JsonResponse
     {
-        $this->requireCompanyId($request);
-
-        $companyId = (int) $request->user()->company_id;
+        $companyId = $this->requireCompanyId($request);
 
         $model = Assignment::query()
             ->where('company_id', $companyId)
@@ -101,9 +99,8 @@ class AssignmentController extends Controller
 
     public function myAssignments(Request $request): JsonResponse
     {
-        $this->requireCompanyId($request);
-
-        $companyId = (int) $request->user()->company_id;
+        $companyId = $this->requireCompanyId($request);
+        $context = CompanyContext::current();
 
         $validated = $request->validate([
             'date' => ['sometimes', 'nullable', 'date'],
@@ -117,6 +114,27 @@ class AssignmentController extends Controller
             ],
         ]);
 
+        $ownOperatorId = $this->linkedOperatorId($request, $companyId);
+
+        $requestedOperatorId = array_key_exists('operator_id', $validated) && $validated['operator_id'] !== null
+            ? (int) $validated['operator_id']
+            : null;
+
+        if ($context !== null && $context->isOperario()) {
+            if ($ownOperatorId === null) {
+                $this->failOperatorScope('OPERATOR_NOT_LINKED', 'No operator entry is linked to this user in the company.');
+            }
+
+            if ($requestedOperatorId !== null && $requestedOperatorId !== $ownOperatorId) {
+                $this->failOperatorScope('OPERATOR_SCOPE_FORBIDDEN', 'Operario users can only access their own assignments.');
+            }
+
+            $requestedOperatorId = $ownOperatorId;
+        } elseif ($requestedOperatorId === null && $ownOperatorId !== null) {
+            // "My" assignments: callers linked to the roster default to their own.
+            $requestedOperatorId = $ownOperatorId;
+        }
+
         $scheduledDate = isset($validated['date']) && $validated['date'] !== null
             ? (string) $validated['date']
             : now()->toDateString();
@@ -128,8 +146,8 @@ class AssignmentController extends Controller
             ->with(['task', 'subTask'])
             ->orderBy('id');
 
-        if (array_key_exists('operator_id', $validated) && $validated['operator_id'] !== null) {
-            $query->where('operator_id', (int) $validated['operator_id']);
+        if ($requestedOperatorId !== null) {
+            $query->where('operator_id', $requestedOperatorId);
         }
 
         $assignments = $query->get()->map(fn (Assignment $a) => $this->assignmentListPayload($a))->all();
@@ -142,9 +160,7 @@ class AssignmentController extends Controller
 
     public function show(Request $request, int $assignment): JsonResponse
     {
-        $this->requireCompanyId($request);
-
-        $companyId = (int) $request->user()->company_id;
+        $companyId = $this->requireCompanyId($request);
 
         $model = Assignment::query()
             ->where('company_id', $companyId)
@@ -153,6 +169,8 @@ class AssignmentController extends Controller
             ->with(['task', 'subTask'])
             ->firstOrFail();
 
+        $this->guardOperarioScope($request, $model, $companyId);
+
         return response()->json([
             'data' => $this->assignmentDetailPayload($model),
         ]);
@@ -160,15 +178,15 @@ class AssignmentController extends Controller
 
     public function start(Request $request, int $assignment, AssignmentExecutionService $executionService): JsonResponse
     {
-        $this->requireCompanyId($request);
-
-        $companyId = (int) $request->user()->company_id;
+        $companyId = $this->requireCompanyId($request);
 
         $model = Assignment::query()
             ->where('company_id', $companyId)
             ->whereKey($assignment)
             ->whereNull('deleted_at')
             ->firstOrFail();
+
+        $this->guardOperarioScope($request, $model, $companyId);
 
         $updated = $executionService->start($model);
 
@@ -181,15 +199,15 @@ class AssignmentController extends Controller
 
     public function complete(Request $request, int $assignment, AssignmentExecutionService $executionService): JsonResponse
     {
-        $this->requireCompanyId($request);
-
-        $companyId = (int) $request->user()->company_id;
+        $companyId = $this->requireCompanyId($request);
 
         $model = Assignment::query()
             ->where('company_id', $companyId)
             ->whereKey($assignment)
             ->whereNull('deleted_at')
             ->firstOrFail();
+
+        $this->guardOperarioScope($request, $model, $companyId);
 
         $updated = $executionService->complete($model);
 
@@ -256,16 +274,53 @@ class AssignmentController extends Controller
         }
     }
 
-    private function requireCompanyId(Request $request): void
+    private function requireCompanyId(Request $request): int
     {
-        if ($request->user()?->company_id === null) {
-            throw new HttpResponseException(response()->json([
-                'error' => [
-                    'code' => 'COMPANY_REQUIRED',
-                    'message' => 'Authenticated user has no company assigned.',
-                ],
-            ], 403));
+        return CompanyContext::requireCompanyId();
+    }
+
+    private function linkedOperatorId(Request $request, int $companyId): ?int
+    {
+        $userId = $request->user()?->id;
+
+        if ($userId === null) {
+            return null;
         }
+
+        $operatorId = Operator::query()
+            ->where('company_id', $companyId)
+            ->where('user_id', $userId)
+            ->value('id');
+
+        return $operatorId === null ? null : (int) $operatorId;
+    }
+
+    /**
+     * Operario users may only act on assignments linked to their own operator entry.
+     */
+    private function guardOperarioScope(Request $request, Assignment $assignment, int $companyId): void
+    {
+        $context = CompanyContext::current();
+
+        if ($context === null || ! $context->isOperario()) {
+            return;
+        }
+
+        $ownOperatorId = $this->linkedOperatorId($request, $companyId);
+
+        if ($ownOperatorId === null || (int) $assignment->operator_id !== $ownOperatorId) {
+            $this->failOperatorScope('OPERATOR_SCOPE_FORBIDDEN', 'Operario users can only access their own assignments.');
+        }
+    }
+
+    private function failOperatorScope(string $code, string $message): never
+    {
+        throw new HttpResponseException(response()->json([
+            'error' => [
+                'code' => $code,
+                'message' => $message,
+            ],
+        ], 403));
     }
 
     /**

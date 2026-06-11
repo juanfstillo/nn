@@ -14,7 +14,7 @@ class BulkAssignmentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->company_id !== null;
+        return \App\Support\CompanyContext::current()?->companyId() !== null;
     }
 
     protected function failedAuthorization(): void
@@ -32,7 +32,7 @@ class BulkAssignmentRequest extends FormRequest
      */
     public function rules(): array
     {
-        $companyId = (int) $this->user()->company_id;
+        $companyId = \App\Support\CompanyContext::requireCompanyId();
 
         return [
             'date_from' => ['required', 'date'],

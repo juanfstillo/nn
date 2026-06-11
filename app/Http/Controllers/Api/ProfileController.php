@@ -28,6 +28,17 @@ final class ProfileController extends Controller
         $companyName = $user->company ? $user->company->name : 'Unknown';
         $roleName = $user->role ?? 'Unknown';
 
+        $memberships = $user->memberships()
+            ->with(['company:id,name', 'role:id,name,slug'])
+            ->get()
+            ->map(fn ($membership) => [
+                'company_id' => $membership->company_id,
+                'company' => $membership->company?->name,
+                'role' => $membership->role?->name,
+                'role_slug' => $membership->role?->slug,
+            ])
+            ->values();
+
         return response()->json([
             'data' => [
                 'name' => $user->name,
@@ -35,6 +46,7 @@ final class ProfileController extends Controller
                 'role' => $roleName,
                 'company' => $companyName,
                 'joined' => $joinedDate,
+                'memberships' => $memberships,
             ]
         ]);
     }

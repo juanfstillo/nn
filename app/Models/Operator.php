@@ -20,6 +20,7 @@ class Operator extends Model
 
     protected $fillable = [
         'company_id',
+        'user_id',
         'name',
         'email',
         'dni',
@@ -30,6 +31,11 @@ class Operator extends Model
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function workModules(): HasMany

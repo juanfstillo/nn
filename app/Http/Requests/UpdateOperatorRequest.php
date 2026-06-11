@@ -12,7 +12,7 @@ class UpdateOperatorRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->company_id !== null;
+        return \App\Support\CompanyContext::current()?->companyId() !== null;
     }
 
     protected function failedAuthorization(): void
@@ -30,7 +30,7 @@ class UpdateOperatorRequest extends FormRequest
      */
     public function rules(): array
     {
-        $companyId = $this->user()?->company_id;
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
         $operatorId = (int) $this->route('operator');
 
         return [

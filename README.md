@@ -235,6 +235,8 @@ If `/api/ready` returns **503** or one of `checks` has `"status": "fail"`:
 
 ## Documentation
 
+- [Auth multi-cuenta: memberships, X-Company-Id y licencias](docs/auth-company-context.md)
+- [Plan de implementación de auth (etapas y estado)](docs/auth-implementation-plan.md)
 - [Overview and scope](docs/00-overview.md)
 - [Milestone 2 closeout / handoff](docs/99-milestone-2-closeout.md)
 - [Architecture](docs/01-architecture/)

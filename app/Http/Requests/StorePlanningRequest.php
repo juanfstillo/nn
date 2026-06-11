@@ -13,7 +13,7 @@ class StorePlanningRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->company_id !== null;
+        return \App\Support\CompanyContext::current()?->companyId() !== null;
     }
 
     protected function failedAuthorization(): void
@@ -31,7 +31,7 @@ class StorePlanningRequest extends FormRequest
      */
     public function rules(): array
     {
-        $companyId = $this->user()?->company_id;
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
 
         return [
             'name' => ['nullable', 'string', 'max:255'],

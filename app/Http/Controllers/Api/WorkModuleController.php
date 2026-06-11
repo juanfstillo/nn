@@ -125,17 +125,6 @@ final class WorkModuleController extends Controller
 
     private function requireCompanyId(Request $request): int
     {
-        $companyId = $request->user()?->company_id;
-
-        if ($companyId === null) {
-            throw new HttpResponseException(response()->json([
-                'error' => [
-                    'code' => 'COMPANY_REQUIRED',
-                    'message' => 'Authenticated user has no company assigned.',
-                ],
-            ], 403));
-        }
-
-        return (int) $companyId;
+        return \App\Support\CompanyContext::requireCompanyId();
     }
 }

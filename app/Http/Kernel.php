@@ -31,5 +31,6 @@ class Kernel extends HttpKernel
     protected $middlewareAliases = [
         'auth' => \Illuminate\Auth\Middleware\Authenticate::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
+        'company.context' => \App\Http\Middleware\ResolveCompanyContext::class,
     ];
 }

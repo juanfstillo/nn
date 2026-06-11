@@ -6,7 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\TaskResource;
-use Illuminate\Http\Exceptions\HttpResponseException;
+use App\Support\CompanyContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +19,7 @@ final class TaskController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $this->requireCompanyId($request);
+        $companyId = $this->requireCompanyId($request);
 
         $validated = $request->validate([
             'search' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -27,8 +27,6 @@ final class TaskController extends Controller
             'subsector' => ['sometimes', 'nullable', 'string', 'max:255'],
             'rubro' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
-
-        $companyId = (int) $request->user()->company_id;
 
         $pick = DB::table('plan_items')
             ->join('work_plans', 'work_plans.id', '=', 'plan_items.work_plan_id')
@@ -131,15 +129,8 @@ final class TaskController extends Controller
         return TaskResource::collection($rows)->response();
     }
 
-    private function requireCompanyId(Request $request): void
+    private function requireCompanyId(Request $request): int
     {
-        if ($request->user()?->company_id === null) {
-            throw new HttpResponseException(response()->json([
-                'error' => [
-                    'code' => 'COMPANY_REQUIRED',
-                    'message' => 'Authenticated user has no company assigned.',
-                ],
-            ], 403));
-        }
+        return CompanyContext::requireCompanyId();
     }
 }

@@ -12,7 +12,29 @@ class Company extends Model
 {
     protected $fillable = [
         'name',
+        'license_expires_at',
+        'status',
     ];
+
+    protected $casts = [
+        'license_expires_at' => 'date',
+    ];
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(CompanyMembership::class);
+    }
+
+    public function roleQuotas(): HasMany
+    {
+        return $this->hasMany(CompanyRoleQuota::class);
+    }
+
+    public function hasActiveLicense(): bool
+    {
+        return $this->status === 'active'
+            && ($this->license_expires_at === null || ! $this->license_expires_at->isPast());
+    }
 
     public function locations(): BelongsToMany
     {

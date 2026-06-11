@@ -331,12 +331,11 @@ class PlanningService
 
     private function tenantCompanyId(): int
     {
-        /** @var User|null $user */
-        $user = Auth::user();
-        if ($user === null || $user->company_id === null) {
+        $context = \App\Support\CompanyContext::current();
+        if ($context === null) {
             throw new AuthorizationException('Company scope required.');
         }
 
-        return (int) $user->company_id;
+        return $context->companyId();
     }
 }

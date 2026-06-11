@@ -14,7 +14,7 @@ class StoreWorkModuleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->company_id !== null;
+        return \App\Support\CompanyContext::current()?->companyId() !== null;
     }
 
     protected function failedAuthorization(): void
@@ -32,7 +32,7 @@ class StoreWorkModuleRequest extends FormRequest
      */
     public function rules(): array
     {
-        $companyId = $this->user()?->company_id;
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
 
         return [
             'functional_name' => ['sometimes', 'nullable', 'string', 'max:255'],

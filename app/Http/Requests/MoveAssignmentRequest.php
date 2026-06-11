@@ -28,7 +28,7 @@ class MoveAssignmentRequest extends FormRequest
 
     protected function failedAuthorization(): void
     {
-        if ($this->user()?->company_id === null) {
+        if (\App\Support\CompanyContext::current()?->companyId() === null) {
             throw new HttpResponseException(response()->json([
                 'error' => [
                     'code' => 'COMPANY_REQUIRED',
@@ -50,7 +50,7 @@ class MoveAssignmentRequest extends FormRequest
      */
     public function rules(): array
     {
-        $companyId = $this->user()?->company_id;
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
 
         return [
             'work_module_id' => [

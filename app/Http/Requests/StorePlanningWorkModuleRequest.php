@@ -27,7 +27,7 @@ class StorePlanningWorkModuleRequest extends FormRequest
 
     protected function failedAuthorization(): void
     {
-        if ($this->user()?->company_id === null) {
+        if (\App\Support\CompanyContext::current()?->companyId() === null) {
             throw new HttpResponseException(response()->json([
                 'error' => [
                     'code' => 'COMPANY_REQUIRED',
