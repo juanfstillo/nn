@@ -227,6 +227,28 @@ class EndpointPermissionsTest extends TestCase
     }
 
     // ─────────────────────────────────────────────────────────────────────
+    //  GESTIÓN DE MIEMBROS
+    // ─────────────────────────────────────────────────────────────────────
+
+    /** GET /api/members — lista miembros y roles. Permitido: owner, seguimiento, supervisor, rrhh. */
+    public function test_get_members(): void
+    {
+        $this->assertRoles('GET', '/api/members', ['owner', 'seguimiento', 'supervisor', 'rrhh']);
+    }
+
+    /** POST /api/members — asigna un mail a un rol (cadena de delegación). Permitido: owner, supervisor. */
+    public function test_post_members(): void
+    {
+        $this->assertRoles('POST', '/api/members', ['owner', 'supervisor']);
+    }
+
+    /** DELETE /api/members/{id} — revoca una membresía. Permitido: owner, supervisor. */
+    public function test_delete_member(): void
+    {
+        $this->assertRoles('DELETE', '/api/members/999999', ['owner', 'supervisor']);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     //  SELF-SERVICE (sin guard de rol) + SUPERADMIN god-mode
     // ─────────────────────────────────────────────────────────────────────
 

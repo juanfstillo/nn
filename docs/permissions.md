@@ -35,6 +35,26 @@ distinción preventiva/correctiva todavía no existen (ver
 | `plans.import` | seguimiento, encargado | inferido |
 | `assignments.execute` | operario | **cuadro** (fila 10) |
 | `assignments.view_detail` | owner, seguimiento, supervisor, encargado, operario | cuadro + inferido |
+| `members.view` | owner, seguimiento, supervisor, rrhh | cuadro + inferido |
+| `members.assign` | owner, supervisor | **cuadro** (filas 2-3) |
+
+### Cadena de delegación de asignación de roles (`app/Support/RoleAssignment.php`)
+
+`members.assign` habilita el endpoint, pero **qué rol** puede asignar cada uno lo limita la cadena:
+
+| Quién asigna | Puede asignar |
+|---|---|
+| **owner** (Gte. Compras) | seguimiento, supervisor, rrhh, encargado |
+| **supervisor** | rrhh, encargado |
+
+Los **operarios NO se asignan por acá**: son la nómina operativa y se cargan por `/api/operators`
+(rol `rrhh`), que además crea el registro de operador con sus datos. El owner habilita operarios
+asignando un `rrhh`. Cupos de la licencia (`company_role_quotas`) se validan en cada asignación
+(`MEMBER_QUOTA_EXCEEDED` si no quedan asientos).
+
+**El owner ve todo pero no opera**: tiene los `.view` + `members.assign`, pero NO `*.manage`,
+`*.execute` ni `operators.manage`. Asigna roles para que otros hagan funcionar el plan; no edita
+tareas ni ejecuta (para eso contrata los roles operativos).
 
 ## Endpoint → permiso
 
@@ -53,6 +73,9 @@ distinción preventiva/correctiva todavía no existen (ver
 | GET | /api/assignments/{id} | assignments.view_detail |
 | POST | /api/assignments/bulk, /{id}/move; DELETE /{id} | plannings.manage |
 | POST | /api/assignments/{id}/start, /{id}/complete | assignments.execute |
+| GET | /api/members | members.view |
+| POST/DELETE | /api/members[/{id}] | members.assign (+ cadena de delegación) |
+| POST | /api/auth/activate | — (público: el invitado setea su password con el token) |
 | GET | /api/me, /api/me/assignments; POST /api/me/password | — (self-service, cualquier autenticado) |
 
 El operario en `/me/assignments` y en el detalle/ejecución queda **acotado a SUS

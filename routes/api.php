@@ -30,6 +30,7 @@ Route::get('/health', HealthController::class);
 Route::get('/ready', ReadyController::class);
 
 Route::post('/auth/token', [AuthTokenController::class, 'store']);
+Route::post('/auth/activate', [\App\Http\Controllers\Api\AuthActivationController::class, 'activate']);
 
 /*
 |--------------------------------------------------------------------------
@@ -109,6 +110,15 @@ Route::middleware(['auth:sanctum', 'company.context'])->group(function () {
     // Métricas / resúmenes
     Route::get('/metrics/planning', [PlanningMetricsController::class, 'index'])
         ->middleware('permission:metrics.view');
+
+    // Gestión de miembros (asignar mails a roles, cadena de delegación)
+    Route::get('/members', [\App\Http\Controllers\Api\MemberController::class, 'index'])
+        ->middleware('permission:members.view');
+    Route::post('/members', [\App\Http\Controllers\Api\MemberController::class, 'store'])
+        ->middleware('permission:members.assign');
+    Route::delete('/members/{membership}', [\App\Http\Controllers\Api\MemberController::class, 'destroy'])
+        ->whereNumber('membership')
+        ->middleware('permission:members.assign');
 
     // Self-service (cualquier autenticado; el operario queda scopeado a lo suyo)
     Route::get('/me/assignments', [AssignmentController::class, 'myAssignments']);

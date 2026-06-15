@@ -56,6 +56,14 @@ final class Permissions
         // Quién importa un plan previo. [INFERIDO]
         'plans.import' => ['seguimiento', 'encargado'],
 
+        // ── Gestión de miembros (asignar mails a roles) ───────────────────
+        // Ver la lista de miembros y sus roles. [DOC/INFERIDO]
+        'members.view' => ['owner', 'seguimiento', 'supervisor', 'rrhh'],
+        // Asignar/revocar roles. Quiénes asignan (= claves de RoleAssignment::GRANTABLE_BY):
+        // owner (fila 2) y supervisor (fila 3). El rol concreto que cada uno puede
+        // asignar lo limita la cadena de delegación (RoleAssignment). [DOC]
+        'members.assign' => ['owner', 'supervisor'],
+
         // ── Ejecución de tareas (operario) ────────────────────────────────
         // "Visualiza programa, ejecuta y registra" → Operario (fila 10). [DOC]
         'assignments.execute' => ['operario'],

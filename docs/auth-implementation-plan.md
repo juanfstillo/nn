@@ -108,7 +108,19 @@ Etapa 2.
 
 *(borrador a validar con negocio)*
 
-## Etapa 4 — Invitaciones, activación y reset de password (tamaño: M)
+## Etapa 4 — Asignación de roles, activación e invitaciones (tamaño: M) — ✅ CORE HECHO (14/06/2026)
+
+> Implementado: `GET/POST/DELETE /api/members` con cadena de delegación
+> (`app/Support/RoleAssignment.php`: owner→seguimiento/supervisor/rrhh/encargado, supervisor→
+> rrhh/encargado) + enforcement de cupo de licencia (`MEMBER_QUOTA_EXCEEDED`). `POST /api/auth/activate`
+> {token, password} activa la cuenta invitada y la deja logueada. Operarios NO se asignan por acá (van
+> por `/api/operators`, rol rrhh). Tests: `MemberAssignmentTest` (9). Detalle: [permissions.md](permissions.md).
+>
+> **Pendiente de la etapa**: (a) **mailer real** — hoy el token de invitación se devuelve en la
+> respuesta y se loguea; falta elegir proveedor (Resend/SES) y enviar el mail de verdad; (b) reset de
+> password (password broker de Laravel); (c) decisión sobre cupo sin definir = ilimitado.
+
+### Diseño original (referencia)
 
 1. Configurar mailer (Resend / SES / SMTP del cliente) + plantillas.
 2. `POST /api/members` `{email, name, role}`: valida permiso del que invita + cupo
