@@ -239,6 +239,7 @@ If `/api/ready` returns **503** or one of `checks` has `"status": "fail"`:
 - [Superadmin: alta de cuentas/licencias y acceso del dueño](docs/superadmin-access.md)
 - [Matriz de permisos por rol (guards de endpoints)](docs/permissions.md)
 - [Plan de implementación de auth (etapas y estado)](docs/auth-implementation-plan.md)
+- [QA — comandos y datos de prueba (demo:roles)](docs/qa/README.md)
 - [Overview and scope](docs/00-overview.md)
 - [Milestone 2 closeout / handoff](docs/99-milestone-2-closeout.md)
 - [Architecture](docs/01-architecture/)
