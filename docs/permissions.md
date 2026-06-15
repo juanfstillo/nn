@@ -17,6 +17,29 @@ distinción preventiva/correctiva todavía no existen (ver
 - **`superadmin`** (Marco) tiene god-mode sobre todos los permisos.
 - Rol no autorizado → **403 `FORBIDDEN_ROLE`** (incluye el `required_permission`).
 
+## Qué permisos tengo (para el front): `GET /api/me/permissions`
+
+El front no replica la matriz: le pregunta al back qué permisos tiene el usuario en la
+empresa actual y arma las vistas con eso. Respuesta:
+
+```json
+{
+  "data": {
+    "company_id": 12,
+    "roles": ["owner"],
+    "permissions": ["operators.view", "plannings.view", "members.assign", "..."],
+    "assignable_roles": ["seguimiento", "supervisor", "rrhh", "encargado"]
+  }
+}
+```
+
+- `permissions`: claves que el usuario **tiene** (las mismas de `Permissions.php`; sin enums
+  numéricos que sincronizar). El front chequea por string: `permissions.includes('plannings.manage')`.
+- `roles`: su(s) rol(es) en esa empresa. `assignable_roles`: qué roles puede asignar (UI de miembros).
+
+Bajo contexto de empresa: para usuarios multi-cuenta, mandar `X-Company-Id` y se devuelven los
+permisos de esa cuenta.
+
 ## Roles (slug)
 
 `owner` (Gte. Compras) · `seguimiento` · `supervisor` (Gte/Supervisor de Servicios) ·
@@ -76,6 +99,7 @@ tareas ni ejecuta (para eso contrata los roles operativos).
 | GET | /api/members | members.view |
 | POST/DELETE | /api/members[/{id}] | members.assign (+ cadena de delegación) |
 | POST | /api/auth/activate | — (público: el invitado setea su password con el token) |
+| GET | /api/me/permissions | — (devuelve los permisos del rol en la empresa actual) |
 | GET | /api/me, /api/me/assignments; POST /api/me/password | — (self-service, cualquier autenticado) |
 
 El operario en `/me/assignments` y en el detalle/ejecución queda **acotado a SUS

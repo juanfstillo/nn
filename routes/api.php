@@ -122,6 +122,9 @@ Route::middleware(['auth:sanctum', 'company.context'])->group(function () {
         ->whereNumber('membership')
         ->middleware('permission:members.assign');
 
+    // Permisos del usuario en la empresa actual (para gatear las vistas del front)
+    Route::get('/me/permissions', [\App\Http\Controllers\Api\PermissionController::class, 'index']);
+
     // Self-service (cualquier autenticado; el operario queda scopeado a lo suyo)
     Route::get('/me/assignments', [AssignmentController::class, 'myAssignments']);
 

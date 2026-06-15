@@ -113,4 +113,38 @@ final class Permissions
     {
         return self::MAP[$permission] ?? [];
     }
+
+    /**
+     * Permisos que tiene un conjunto de roles (unión). `superadmin` → todos.
+     * Es lo que devuelve el endpoint para que el front arme las vistas.
+     *
+     * @param  list<string>  $roleSlugs
+     * @return list<string>
+     */
+    public static function forRoles(array $roleSlugs): array
+    {
+        if (in_array('superadmin', $roleSlugs, true)) {
+            return array_keys(self::MAP);
+        }
+
+        $granted = [];
+        foreach (self::MAP as $permission => $roles) {
+            foreach ($roleSlugs as $slug) {
+                if (in_array($slug, $roles, true)) {
+                    $granted[] = $permission;
+                    break;
+                }
+            }
+        }
+
+        return $granted;
+    }
+
+    /**
+     * @return list<string> todas las claves de permiso del catálogo.
+     */
+    public static function all(): array
+    {
+        return array_keys(self::MAP);
+    }
 }
