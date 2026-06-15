@@ -14,13 +14,13 @@ class UpdatePlanningRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $user = $this->user();
-        if ($user?->company_id === null) {
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
+        if ($companyId === null) {
             return false;
         }
 
         return Planning::query()
-            ->forCompany((int) $user->company_id)
+            ->forCompany($companyId)
             ->whereKey((int) $this->route('planning'))
             ->exists();
     }
@@ -73,14 +73,14 @@ class UpdatePlanningRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
-            $user = $this->user();
-            if ($user?->company_id === null) {
+            $companyId = \App\Support\CompanyContext::current()?->companyId();
+            if ($companyId === null) {
                 return;
             }
 
             $planningId = (int) $this->route('planning');
             $planning = Planning::query()
-                ->forCompany((int) $user->company_id)
+                ->forCompany($companyId)
                 ->whereKey($planningId)
                 ->first();
 

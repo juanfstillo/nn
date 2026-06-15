@@ -120,7 +120,7 @@ class AssignmentController extends Controller
             ? (int) $validated['operator_id']
             : null;
 
-        if ($context !== null && $context->isOperario()) {
+        if ($context !== null && $context->restrictsToOwnAssignments()) {
             if ($ownOperatorId === null) {
                 $this->failOperatorScope('OPERATOR_NOT_LINKED', 'No operator entry is linked to this user in the company.');
             }
@@ -302,7 +302,7 @@ class AssignmentController extends Controller
     {
         $context = CompanyContext::current();
 
-        if ($context === null || ! $context->isOperario()) {
+        if ($context === null || ! $context->restrictsToOwnAssignments()) {
             return;
         }
 

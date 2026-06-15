@@ -105,14 +105,23 @@ class CompanyContextTest extends TestCase
             ->assertJsonPath('error.code', 'LICENSE_INACTIVE');
     }
 
-    public function test_legacy_user_without_memberships_keeps_working(): void
+    /**
+     * Un user legacy (con company_id pero SIN membership/rol) resuelve el
+     * contexto pero no tiene permisos: los endpoints con guard de rol le dan
+     * 403 FORBIDDEN_ROLE. (Se borran las memberships que agrega la factory para
+     * simular el caso legacy real.)
+     */
+    public function test_legacy_user_without_roles_is_forbidden_on_guarded_endpoints(): void
     {
         $company = Company::query()->create(['name' => 'Ctx Legacy Co']);
         $user = User::factory()->create(['company_id' => $company->id]);
+        $user->memberships()->delete();
 
         $this->actingAs($user, 'sanctum');
 
-        $this->getJson('/api/operators')->assertOk();
+        $this->getJson('/api/operators')
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN_ROLE');
     }
 
     public function test_me_returns_memberships(): void

@@ -6,6 +6,11 @@ use Illuminate\Support\ServiceProvider;
 return [
 
     'name' => env('APP_NAME', 'Planner API'),
+
+    // Optional second factor for /api/admin/* (platform owner). When set,
+    // every admin request must send the matching X-Admin-Key header.
+    'admin_key' => env('X_ADMIN_KEY'),
+
     'env' => env('APP_ENV', 'production'),
     'debug' => (bool) env('APP_DEBUG', false),
     'url' => env('APP_URL', 'http://localhost'),

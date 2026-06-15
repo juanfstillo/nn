@@ -56,42 +56,64 @@ class ResolveCompanyContext
 
             $companyId = (int) $header;
 
-            $membership = $memberships->firstWhere('company_id', $companyId);
-            if ($membership !== null) {
-                return new CompanyContext($membership->company, $membership->role?->slug);
+            $forCompany = $memberships->where('company_id', $companyId);
+            if ($forCompany->isNotEmpty()) {
+                return $this->contextFor($forCompany);
             }
 
             if ($user->is_superadmin) {
                 $company = Company::query()->find($companyId);
                 if ($company !== null) {
-                    return new CompanyContext($company, 'superadmin');
+                    return new CompanyContext($company, ['superadmin']);
                 }
             }
 
             $this->fail(403, 'COMPANY_FORBIDDEN', 'You are not a member of the requested company.');
         }
 
-        if ($memberships->count() === 1) {
-            $membership = $memberships->first();
+        $companyIds = $memberships->pluck('company_id')->unique();
 
-            return new CompanyContext($membership->company, $membership->role?->slug);
+        // Una sola empresa distinta (aunque sean varios roles) → no hace falta header.
+        if ($companyIds->count() === 1) {
+            return $this->contextFor($memberships);
         }
 
-        if ($memberships->count() > 1) {
-            $default = $memberships->firstWhere('company_id', $user->company_id);
-            if ($default !== null) {
-                return new CompanyContext($default->company, $default->role?->slug);
+        // Varias empresas → desempata por la empresa por defecto del user.
+        if ($companyIds->count() > 1) {
+            $default = $memberships->where('company_id', $user->company_id);
+            if ($default->isNotEmpty()) {
+                return $this->contextFor($default);
             }
 
             $this->fail(400, 'COMPANY_HEADER_REQUIRED', 'User belongs to multiple companies; send X-Company-Id.');
         }
 
-        // Legacy fallback: users created before memberships existed.
+        // Legacy fallback: users created before memberships existed (sin roles).
         if ($user->company_id !== null && $user->company !== null) {
-            return new CompanyContext($user->company, null);
+            return new CompanyContext($user->company, []);
         }
 
         return null;
+    }
+
+    /**
+     * Construye el contexto a partir de las memberships de UNA empresa,
+     * uniendo todos sus roles.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\CompanyMembership>  $memberships
+     */
+    private function contextFor($memberships): CompanyContext
+    {
+        $company = $memberships->first()->company;
+
+        $roleSlugs = $memberships
+            ->map(fn ($membership) => $membership->role?->slug)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        return new CompanyContext($company, $roleSlugs);
     }
 
     private function fail(int $status, string $code, string $message): never

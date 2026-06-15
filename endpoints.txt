@@ -1,0 +1,154 @@
+================================================================================
+ PLANNER-API — INVENTARIO DE ENDPOINTS
+ Generado desde `php artisan route:list` (fuente autoritativa) el 13/06/2026.
+ Total: 41 endpoints de API (se excluyen /, sanctum/csrf-cookie y _ignition/*).
+
+ Columna AUTH = protección ACTUAL del endpoint:
+   PUBLIC      → sin auth (cualquiera)
+   AUTH        → requiere token Sanctum (auth:sanctum)
+   CTX         → además resuelve empresa + rol (middleware company.context)
+   CTRL-AUTH   → la ruta es pública pero el controller exige token internamente
+   SUPERADMIN  → token admin dedicado + flag is_superadmin (+ X-Admin-Key opcional)
+
+ La última columna (ROL / GUARD) está VACÍA a propósito: es lo que vamos a
+ definir a continuación (qué rol puede ejecutar/modificar cada uno).
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────
+ INFRAESTRUCTURA / SALUD
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                              METHODS   AUTH        DESCRIPCIÓN
+GET    /api/health                    GET       PUBLIC      Liveness: la app responde. Sin chequeo de dependencias.
+GET    /api/ready                     GET       PUBLIC      Readiness: chequea conectividad a MySQL + Mongo + Redis.
+
+
+────────────────────────────────────────────────────────────────────────────
+ AUTENTICACIÓN Y PERFIL
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                              METHODS   AUTH        DESCRIPCIÓN
+POST   /api/auth/token                POST      PUBLIC      Login normal de la app: email+password → token Bearer Sanctum.
+GET    /api/me                        GET       CTRL-AUTH   Perfil del user autenticado + sus memberships (empresas y roles).
+POST   /api/me/password               POST      CTRL-AUTH   Cambio de contraseña del propio user (current + new + confirm).
+GET    /api/me/assignments            GET       AUTH,CTX    Tareas del día del operario logueado (rol operario: solo las propias).
+
+
+────────────────────────────────────────────────────────────────────────────
+ SUPERADMIN — dueño de la plataforma (Marco). Cross-tenant, fuera de company.context
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                              METHODS   AUTH         DESCRIPCIÓN
+POST   /api/admin/auth/token          POST      ADMINKEY     Login admin: email+password (+X-Admin-Key) → token admin de 1h.
+GET    /api/admin/companies           GET       SUPERADMIN   Lista todas las cuentas con licencia, cupos por rol y uso actual.
+POST   /api/admin/companies           POST      SUPERADMIN   Alta de cuenta: company + licencia + cupos + owner invitado.
+PATCH  /api/admin/companies/{id}      PATCH     SUPERADMIN   Renovar/extender licencia, suspender o reactivar la cuenta.
+
+
+────────────────────────────────────────────────────────────────────────────
+ OPERARIOS (padrón de la empresa — ligado a users)
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                              METHODS   AUTH        DESCRIPCIÓN
+GET    /api/operators                 GET       AUTH,CTX    Lista paginada de operarios de la empresa (filtros status/search).
+POST   /api/operators                 POST      AUTH,CTX    Alta de operario; aprovisiona su user invitado + membership Operario.
+PUT    /api/operators/{operator}      PUT       AUTH,CTX    Edita un operario (re-sincroniza user/membership si cambia el email).
+DELETE /api/operators/{operator}      DELETE    AUTH,CTX    Baja (soft delete) de un operario de la empresa.
+
+
+────────────────────────────────────────────────────────────────────────────
+ PLANNINGS (planificaciones semanales)
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                                       METHODS  AUTH      DESCRIPCIÓN
+GET    /api/plannings                          GET      AUTH,CTX  Lista las planificaciones de la empresa.
+POST   /api/plannings                          POST     AUTH,CTX  Crea una planificación (nombre + rango de fechas).
+GET    /api/plannings/{planning}               GET      AUTH,CTX  Detalle de una planificación.
+PUT    /api/plannings/{planning}               PUT      AUTH,CTX  Edita una planificación.
+DELETE /api/plannings/{planning}               DELETE   AUTH,CTX  Elimina una planificación.
+GET    /api/plannings/{planning}/full          GET      AUTH,CTX  Planificación completa (módulos + asignaciones anidados).
+POST   /api/plannings/{planning}/assign-operator POST   AUTH,CTX  Asigna un operario a la planificación.
+POST   /api/plannings/{planning}/work-modules  POST     AUTH,CTX  Crea un módulo de trabajo dentro de la planificación.
+POST   /api/plannings/{planning}/duplicate     POST     AUTH,CTX  Duplica la planificación completa.
+POST   /api/plannings/{planning}/duplicate-week POST    AUTH,CTX  Duplica la semana de la planificación.
+
+
+────────────────────────────────────────────────────────────────────────────
+ WORK MODULES (módulos de trabajo / bloques del calendario "Tetris")
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                                          METHODS  AUTH      DESCRIPCIÓN
+GET    /api/work-modules                          GET      AUTH,CTX  Lista módulos de trabajo de la empresa.
+POST   /api/work-modules                          POST     AUTH,CTX  Crea un módulo de trabajo.
+PATCH  /api/work-modules/{work_module}            PATCH    AUTH,CTX  Edita un módulo de trabajo.
+DELETE /api/work-modules/{work_module}            DELETE   AUTH,CTX  Elimina un módulo (bloqueado si tiene asignaciones activas).
+POST   /api/work-modules/{work_module}/assignments POST    AUTH,CTX  Agrega una asignación (tarea→operario) al módulo.
+PATCH  /api/work-modules/{work_module}/reorder    PATCH    AUTH,CTX  Reordena las asignaciones dentro del módulo.
+
+
+────────────────────────────────────────────────────────────────────────────
+ ASSIGNMENTS (tareas asignadas — incluye la ejecución del operario)
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                                    METHODS  AUTH      DESCRIPCIÓN
+POST   /api/assignments/bulk                POST     AUTH,CTX  Sincroniza asignaciones en lote (crea/actualiza/borra por rango).
+GET    /api/assignments/{assignment}        GET      AUTH,CTX  Detalle de una asignación (operario: solo las propias).
+DELETE /api/assignments/{assignment}        DELETE   AUTH,CTX  Elimina (soft delete) una asignación.
+POST   /api/assignments/{assignment}/move   POST     AUTH,CTX  Mueve la asignación a otro módulo de trabajo.
+POST   /api/assignments/{assignment}/start  POST     AUTH,CTX  Marca la tarea como iniciada (operario: solo las propias).
+POST   /api/assignments/{assignment}/complete POST   AUTH,CTX  Marca la tarea como completada (operario: solo las propias).
+
+
+────────────────────────────────────────────────────────────────────────────
+ CATÁLOGO DE TAREAS / MÉTRICAS
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                              METHODS   AUTH        DESCRIPCIÓN
+GET    /api/tasks                     GET       AUTH,CTX    Catálogo de tareas (sub-tasks) de la empresa para el calendario.
+GET    /api/metrics/planning          GET       AUTH,CTX    Métricas por rango: total/completadas, % avance, módulos asignados.
+
+
+────────────────────────────────────────────────────────────────────────────
+ IMPORT DE PLANES (contract-first con JSON Schema + idempotencia)
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                              METHODS   AUTH        DESCRIPCIÓN
+POST   /api/plans/import              POST      AUTH,CTX    Importa un plan validado (Idempotency-Key, persistencia + audit Mongo).
+
+
+────────────────────────────────────────────────────────────────────────────
+ PLANNER — validación / preview / documentos  (⚠ HOY SON PÚBLICOS)
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                                                  METHODS AUTH    DESCRIPCIÓN
+POST   /api/planner/validate                              POST    PUBLIC  Valida un payload de planner contra el JSON Schema v1.
+POST   /api/planner/import-preview                        POST    PUBLIC  Preview de import (qué se crearía) sin persistir.
+POST   /api/planner/normalize-preview                     POST    PUBLIC  Preview de la normalización del payload.
+GET    /api/planner/documents/{documentId}                GET     PUBLIC  Documento de planner crudo (historial Mongo).
+GET    /api/planner/documents/{documentId}/summary        GET     PUBLIC  Resumen del documento de planner.
+GET    /api/planner/documents/{documentId}/tree           GET     PUBLIC  Árbol jerárquico (sectores/áreas/tareas) del documento.
+GET    /api/planner/documents/{documentId}/tasks          GET     PUBLIC  Lista plana de tareas del documento.
+GET    /api/planner/documents/{documentId}/tasks/{taskId} GET     PUBLIC  Detalle de una tarea del documento de planner.
+
+
+────────────────────────────────────────────────────────────────────────────
+ CONTEXTO (stub / seeded)  (⚠ HOY SON PÚBLICOS)
+────────────────────────────────────────────────────────────────────────────
+ENDPOINT                                      METHODS   AUTH      DESCRIPCIÓN
+GET    /api/companies                         GET       PUBLIC    Lista de empresas (stub/seed para el front).
+GET    /api/companies/{companyId}/locations   GET       PUBLIC    Ubicaciones de una empresa.
+GET    /api/locations/{locationId}/areas      GET       PUBLIC    Áreas de una ubicación.
+
+
+================================================================================
+ NOTAS PARA LA DEFINICIÓN DE GUARDS (próximo paso)
+================================================================================
+ 1. ⚠ Los 8 endpoints /api/planner/* y los 3 de "Contexto" están PÚBLICOS hoy.
+    Exponen datos de negocio (documentos, empresas, ubicaciones) sin auth.
+    Decidir: protegerlos con AUTH+CTX o dejar alguno público a propósito.
+
+ 2. /api/me y /api/me/password figuran como PUBLIC en el middleware pero el
+    ProfileController valida el token internamente (auth('sanctum')). Conviene
+    moverlos al grupo auth:sanctum para que sea consistente y explícito.
+
+ 3. Los endpoints AUTH,CTX ya distinguen rol "operario" (scoping de tareas
+    propias) pero el RESTO de la matriz por rol todavía no está aplicada:
+    hoy cualquier miembro autenticado de la empresa puede crear/editar/borrar
+    plannings, work-modules, operarios, etc. Eso es lo que vamos a acotar.
+
+ 4. SUPERADMIN ya está cerrado (solo Marco). No requiere guard por rol de empresa.
+
+ ROLES DISPONIBLES (catálogo, slug): owner, seguimiento, supervisor, rrhh,
+ encargado, operario.  (ver app/Support/RoleCatalog.php)
+================================================================================

@@ -75,7 +75,15 @@ Etapa 2.
 7. Pendiente para el FRONT: selector de cuenta cuando `/api/me` devuelve >1 membership, y mandar
    `X-Company-Id` en cada request (con una sola membership no hace falta — fallback automático).
 
-## Etapa 3 — Infraestructura de autorización + enforcement de licencia (tamaño: M)
+## Etapa 3 — Infraestructura de autorización + enforcement de licencia (tamaño: M) — ✅ HECHA (14/06/2026)
+
+> Implementado: middleware `permission:<perm>` + mapa central `app/Support/Permissions.php`
+> (permiso→roles) aplicado a todos los endpoints de negocio existentes. Contexto con
+> **múltiples roles por empresa** (unión de permisos). Licencia ya se chequea en la Etapa 2.
+> Matriz y asignaciones inferidas (a confirmar con negocio): [permissions.md](permissions.md).
+> Tests: `EndpointPermissionsTest` (31, uno por endpoint+método). Pendiente: CRUD manual de
+> sectores/tareas, modelo preventiva/correctiva, y decidir qué hacer con los endpoints
+> `/api/planner/*` y de contexto que siguen públicos.
 
 > Decisión: la matriz fina de permisos por rol se define y aplica DESPUÉS. En esta etapa solo se deja
 > la infraestructura lista para que aplicarla sea configuración, no arquitectura.
@@ -103,7 +111,7 @@ Etapa 2.
 ## Etapa 4 — Invitaciones, activación y reset de password (tamaño: M)
 
 1. Configurar mailer (Resend / SES / SMTP del cliente) + plantillas.
-2. `POST /api/companies/{id}/members` `{email, name, role}`: valida permiso del que invita + cupo
+2. `POST /api/members` `{email, name, role}`: valida permiso del que invita + cupo
    del rol en la licencia; si el email no existe crea user `invited` (password null); crea membership;
    manda mail de invitación con token. Si el user ya existe (operario de otra cuenta), solo crea la
    membership y notifica.
@@ -125,7 +133,14 @@ Etapa 2.
 2. Límite de tamaño + idempotencia simple (re-mandar el mismo lote no duplica: lo garantiza el unique
    de memberships).
 
-## Etapa 6 — Superadmin y alta de cuentas (dashboard del dueño) (tamaño: M)
+## Etapa 6 — Superadmin y alta de cuentas (dashboard del dueño) (tamaño: M) — ✅ BACKEND HECHO (11/06/2026)
+
+> Implementado (falta solo el front del dashboard): comandos `user:make-superadmin` y
+> `company:create`; `POST /api/admin/auth/token` (token dedicado, ability `admin`, expira 1h);
+> `GET/POST/PATCH /api/admin/companies` (alta transaccional, listado con uso de cupos,
+> renovación/suspensión de licencia); capas `X-Admin-Key` (env opcional), rate limit y log de
+> auditoría. Detalle completo: [superadmin-access.md](superadmin-access.md).
+> Tests: `AdminAccessTest` (11).
 
 1. `is_superadmin` solo asignable por comando de consola (`php artisan user:make-superadmin`) o seed.
    Ningún endpoint lo escribe.

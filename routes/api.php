@@ -31,45 +31,102 @@ Route::get('/ready', ReadyController::class);
 
 Route::post('/auth/token', [AuthTokenController::class, 'store']);
 
+/*
+|--------------------------------------------------------------------------
+| Platform owner (superadmin) — account/license management
+|--------------------------------------------------------------------------
+| Layered protection: optional X-Admin-Key (env) on everything, strict rate
+| limit on login, and dedicated short-lived admin tokens for the rest.
+| Deliberately outside company.context: these routes are cross-tenant.
+*/
+Route::prefix('admin')->middleware('admin.key')->group(function () {
+    Route::post('/auth/token', [\App\Http\Controllers\Api\Admin\AdminAuthController::class, 'store'])
+        ->middleware('throttle:5,1');
+
+    Route::middleware(['auth:sanctum', 'superadmin', 'throttle:60,1'])->group(function () {
+        Route::get('/companies', [\App\Http\Controllers\Api\Admin\AdminCompanyController::class, 'index']);
+        Route::post('/companies', [\App\Http\Controllers\Api\Admin\AdminCompanyController::class, 'store']);
+        Route::patch('/companies/{company}', [\App\Http\Controllers\Api\Admin\AdminCompanyController::class, 'update'])
+            ->whereNumber('company');
+    });
+});
+
 Route::middleware(['auth:sanctum', 'company.context'])->group(function () {
-    Route::post('/plans/import', PlanImportController::class);
+    // Import de planes
+    Route::post('/plans/import', PlanImportController::class)
+        ->middleware('permission:plans.import');
 
-    Route::get('/operators', [OperatorController::class, 'index']);
-    Route::post('/operators', [OperatorController::class, 'store']);
-    Route::put('/operators/{operator}', [OperatorController::class, 'update']);
-    Route::delete('/operators/{operator}', [OperatorController::class, 'destroy']);
+    // Operarios (nómina)
+    Route::get('/operators', [OperatorController::class, 'index'])
+        ->middleware('permission:operators.view');
+    Route::post('/operators', [OperatorController::class, 'store'])
+        ->middleware('permission:operators.manage');
+    Route::put('/operators/{operator}', [OperatorController::class, 'update'])
+        ->middleware('permission:operators.manage');
+    Route::delete('/operators/{operator}', [OperatorController::class, 'destroy'])
+        ->middleware('permission:operators.manage');
 
-    Route::get('/work-modules', [WorkModuleController::class, 'index']);
-    Route::post('/work-modules', [WorkModuleController::class, 'store']);
-    Route::post('/work-modules/{work_module}/assignments', [WorkModuleController::class, 'addAssignment']);
-    Route::patch('/work-modules/{work_module}/reorder', [WorkModuleController::class, 'reorder']);
-    Route::patch('/work-modules/{work_module}', [WorkModuleController::class, 'update']);
-    Route::delete('/work-modules/{work_module}', [WorkModuleController::class, 'destroy']);
+    // Módulos de trabajo (parte de planificar)
+    Route::get('/work-modules', [WorkModuleController::class, 'index'])
+        ->middleware('permission:plannings.view');
+    Route::post('/work-modules', [WorkModuleController::class, 'store'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/work-modules/{work_module}/assignments', [WorkModuleController::class, 'addAssignment'])
+        ->middleware('permission:plannings.manage');
+    Route::patch('/work-modules/{work_module}/reorder', [WorkModuleController::class, 'reorder'])
+        ->middleware('permission:plannings.manage');
+    Route::patch('/work-modules/{work_module}', [WorkModuleController::class, 'update'])
+        ->middleware('permission:plannings.manage');
+    Route::delete('/work-modules/{work_module}', [WorkModuleController::class, 'destroy'])
+        ->middleware('permission:plannings.manage');
 
-    Route::get('/plannings', [PlanningController::class, 'index']);
-    Route::post('/plannings', [PlanningController::class, 'store']);
-    Route::get('/plannings/{planning}/full', [PlanningController::class, 'full']);
-    Route::get('/plannings/{planning}', [PlanningController::class, 'show']);
-    Route::put('/plannings/{planning}', [PlanningController::class, 'update']);
-    Route::post('/plannings/{planning}/assign-operator', [PlanningController::class, 'assignOperator']);
-    Route::post('/plannings/{planning}/work-modules', [PlanningController::class, 'createWorkModule']);
-    Route::post('/plannings/{planning}/duplicate', [PlanningController::class, 'duplicate']);
-    Route::post('/plannings/{planning}/duplicate-week', [PlanningController::class, 'duplicateWeek']);
-    Route::delete('/plannings/{planning}', [PlanningController::class, 'destroy']);
+    // Planificaciones
+    Route::get('/plannings', [PlanningController::class, 'index'])
+        ->middleware('permission:plannings.view');
+    Route::post('/plannings', [PlanningController::class, 'store'])
+        ->middleware('permission:plannings.manage');
+    Route::get('/plannings/{planning}/full', [PlanningController::class, 'full'])
+        ->middleware('permission:plannings.view');
+    Route::get('/plannings/{planning}', [PlanningController::class, 'show'])
+        ->middleware('permission:plannings.view');
+    Route::put('/plannings/{planning}', [PlanningController::class, 'update'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/plannings/{planning}/assign-operator', [PlanningController::class, 'assignOperator'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/plannings/{planning}/work-modules', [PlanningController::class, 'createWorkModule'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/plannings/{planning}/duplicate', [PlanningController::class, 'duplicate'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/plannings/{planning}/duplicate-week', [PlanningController::class, 'duplicateWeek'])
+        ->middleware('permission:plannings.manage');
+    Route::delete('/plannings/{planning}', [PlanningController::class, 'destroy'])
+        ->middleware('permission:plannings.manage');
 
-    Route::get('/tasks', [TaskController::class, 'index']);
+    // Catálogo de tareas
+    Route::get('/tasks', [TaskController::class, 'index'])
+        ->middleware('permission:tasks.view');
 
-    Route::get('/metrics/planning', [PlanningMetricsController::class, 'index']);
+    // Métricas / resúmenes
+    Route::get('/metrics/planning', [PlanningMetricsController::class, 'index'])
+        ->middleware('permission:metrics.view');
 
+    // Self-service (cualquier autenticado; el operario queda scopeado a lo suyo)
     Route::get('/me/assignments', [AssignmentController::class, 'myAssignments']);
-    Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])
-        ->whereNumber('assignment');
 
-    Route::post('/assignments/bulk', [AssignmentController::class, 'bulk']);
-    Route::post('/assignments/{assignment}/move', [AssignmentController::class, 'move']);
-    Route::post('/assignments/{assignment}/start', [AssignmentController::class, 'start']);
-    Route::post('/assignments/{assignment}/complete', [AssignmentController::class, 'complete']);
-    Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy']);
+    // Asignaciones
+    Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])
+        ->whereNumber('assignment')
+        ->middleware('permission:assignments.view_detail');
+    Route::post('/assignments/bulk', [AssignmentController::class, 'bulk'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/assignments/{assignment}/move', [AssignmentController::class, 'move'])
+        ->middleware('permission:plannings.manage');
+    Route::post('/assignments/{assignment}/start', [AssignmentController::class, 'start'])
+        ->middleware('permission:assignments.execute');
+    Route::post('/assignments/{assignment}/complete', [AssignmentController::class, 'complete'])
+        ->middleware('permission:assignments.execute');
+    Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy'])
+        ->middleware('permission:plannings.manage');
 });
 
 // Planner: validation and preview (real logic)

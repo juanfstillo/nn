@@ -14,13 +14,13 @@ class MoveAssignmentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $user = $this->user();
-        if ($user?->company_id === null) {
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
+        if ($companyId === null) {
             return false;
         }
 
         return Assignment::query()
-            ->where('company_id', (int) $user->company_id)
+            ->where('company_id', $companyId)
             ->whereKey((int) $this->route('assignment'))
             ->whereNull('deleted_at')
             ->exists();
@@ -68,13 +68,13 @@ class MoveAssignmentRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
-            $user = $this->user();
-            if ($user?->company_id === null) {
+            $companyId = \App\Support\CompanyContext::current()?->companyId();
+            if ($companyId === null) {
                 return;
             }
 
             $assignment = Assignment::query()
-                ->where('company_id', (int) $user->company_id)
+                ->where('company_id', $companyId)
                 ->whereKey((int) $this->route('assignment'))
                 ->whereNull('deleted_at')
                 ->with('workModule')
@@ -86,7 +86,7 @@ class MoveAssignmentRequest extends FormRequest
 
             $targetId = (int) $this->input('work_module_id');
             $target = WorkModule::query()
-                ->where('company_id', (int) $user->company_id)
+                ->where('company_id', $companyId)
                 ->whereKey($targetId)
                 ->whereNull('deleted_at')
                 ->first();

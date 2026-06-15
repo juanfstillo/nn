@@ -21,13 +21,13 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $user = $this->user();
-        if ($user?->company_id === null) {
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
+        if ($companyId === null) {
             return false;
         }
 
         return WorkModule::query()
-            ->forCompany((int) $user->company_id)
+            ->forCompany($companyId)
             ->whereKey((int) $this->route('work_module'))
             ->exists();
     }
@@ -53,13 +53,13 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $user = $this->user();
-        if ($user?->company_id === null) {
+        $companyId = \App\Support\CompanyContext::current()?->companyId();
+        if ($companyId === null) {
             return;
         }
 
         $module = WorkModule::query()
-            ->forCompany((int) $user->company_id)
+            ->forCompany($companyId)
             ->whereKey((int) $this->route('work_module'))
             ->with('planning')
             ->first();
@@ -124,13 +124,13 @@ class StoreWorkModuleAssignmentRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
-            $user = $this->user();
-            if ($user?->company_id === null) {
+            $companyId = \App\Support\CompanyContext::current()?->companyId();
+            if ($companyId === null) {
                 return;
             }
 
             $module = WorkModule::query()
-                ->forCompany((int) $user->company_id)
+                ->forCompany($companyId)
                 ->whereKey((int) $this->route('work_module'))
                 ->with('planning')
                 ->first();

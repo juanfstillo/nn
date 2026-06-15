@@ -32,5 +32,8 @@ class Kernel extends HttpKernel
         'auth' => \Illuminate\Auth\Middleware\Authenticate::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'company.context' => \App\Http\Middleware\ResolveCompanyContext::class,
+        'admin.key' => \App\Http\Middleware\VerifyAdminKey::class,
+        'superadmin' => \App\Http\Middleware\EnsureSuperadmin::class,
+        'permission' => \App\Http\Middleware\EnsurePermission::class,
     ];
 }

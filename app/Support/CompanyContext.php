@@ -9,14 +9,20 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 
 /**
  * Per-request company (tenant) context resolved by the ResolveCompanyContext
- * middleware from the authenticated user's memberships. `roleSlug` is null
- * only for legacy users that predate memberships (fallback to users.company_id).
+ * middleware from the authenticated user's memberships.
+ *
+ * `roleSlugs` holds ALL the roles the user has in this company (a person can
+ * accumulate more than one). Permission checks use the UNION of those roles.
+ * Empty for legacy users that predate memberships (fallback to users.company_id).
  */
 final class CompanyContext
 {
+    /**
+     * @param  list<string>  $roleSlugs
+     */
     public function __construct(
         public readonly Company $company,
-        public readonly ?string $roleSlug,
+        public readonly array $roleSlugs,
     ) {}
 
     public function companyId(): int
@@ -24,9 +30,27 @@ final class CompanyContext
         return (int) $this->company->id;
     }
 
-    public function isOperario(): bool
+    /**
+     * @return list<string>
+     */
+    public function roles(): array
     {
-        return $this->roleSlug === RoleCatalog::OPERARIO;
+        return $this->roleSlugs;
+    }
+
+    public function hasRole(string $slug): bool
+    {
+        return in_array($slug, $this->roleSlugs, true);
+    }
+
+    /**
+     * El usuario queda acotado a SUS propias asignaciones cuando es operario y
+     * no tiene además un rol de gestión (que pueda ver el plan completo).
+     */
+    public function restrictsToOwnAssignments(): bool
+    {
+        return $this->hasRole(RoleCatalog::OPERARIO)
+            && ! Permissions::allowsAny($this->roleSlugs, 'plannings.view');
     }
 
     public static function current(): ?self
