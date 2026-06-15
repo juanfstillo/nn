@@ -8,26 +8,15 @@ const baseURL =
 
 const apiClient = axios.create({
   baseURL,
+  withCredentials: true, // manda/recibe la cookie HttpOnly de sesión (auth_token)
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json', // <-- CRÍTICO PARA LARAVEL SANCTUM
   },
 });
 
-apiClient.interceptors.request.use(
-  (config) => {
-    let token = localStorage.getItem('auth_token');
-    
-    
-    if (token && token !== 'undefined' && token !== 'null') {
-      token = token.replace(/['"]+/g, '');
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    
-    return config;
-  },
-  (error) => Promise.reject(error)
-)
+// La autenticación viaja en la cookie HttpOnly (la setea el backend en el login
+// y el navegador la manda sola). El front ya no maneja el token en JS.
 
 // --- INTERCEPTOR DE RESPUESTAS (RESPONSE) ---
 apiClient.interceptors.response.use(
@@ -35,8 +24,8 @@ apiClient.interceptors.response.use(
   (error) => {
     
     if (error.response?.status === 401) {
-      localStorage.removeItem('auth_token');
-      // Ahora sí devuelve un error claro de autenticación
+      // La sesión la maneja la cookie HttpOnly; no hay nada que limpiar en JS.
+      // En el próximo render, el chequeo de /me en App.jsx mostrará el login.
       return Promise.reject({
         code: 'UNAUTHENTICATED',
         message: 'Tu sesión ha expirado o es inválida. Por favor, vuelve a iniciar sesión.',

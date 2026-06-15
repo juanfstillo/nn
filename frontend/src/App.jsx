@@ -45,11 +45,13 @@ function App() {
   });
 
   useEffect(() => {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-      setIsAuthenticated(true);
-    }
-    setIsCheckingAuth(false);
+    // El token vive en una cookie HttpOnly que el JS no puede leer. Para saber
+    // si hay sesión válida, le preguntamos al backend: GET /me responde 200 si
+    // la cookie autentica, 401 si no. Sin nada en localStorage.
+    apiClient.get('/me')
+      .then(() => setIsAuthenticated(true))
+      .catch(() => setIsAuthenticated(false))
+      .finally(() => setIsCheckingAuth(false));
   }, []);
 
   useEffect(() => {

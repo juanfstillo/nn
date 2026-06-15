@@ -24,10 +24,8 @@ export const Login = ({ onLoginSuccess }) => {
       const token = response.data?.token || response.token;
 
       if (token) {
-        // 3. Persistencia del token para el interceptor de apiClient
-        localStorage.setItem('auth_token', token);
-        
-        // 4. Notificar éxito al estado global de la App
+        // 3. El backend ya dejó el token en una cookie HttpOnly; no se guarda
+        //    nada en JS. Sólo notificamos el éxito al estado global de la App.
         onLoginSuccess();
       } else {
         throw new Error('No se pudo recuperar el token de acceso.');

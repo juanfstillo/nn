@@ -15,6 +15,7 @@ class Kernel extends HttpKernel
 
     protected $middlewareGroups = [
         'api' => [
+            \App\Http\Middleware\AuthTokenFromCookie::class,
             \Illuminate\Routing\Middleware\ThrottleRequests::class.':api',
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],

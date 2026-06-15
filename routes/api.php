@@ -52,6 +52,8 @@ Route::prefix('admin')->middleware('admin.key')->group(function () {
     });
 });
 
+Route::post('/auth/logout', [AuthTokenController::class, 'destroy'])->middleware('auth:sanctum');
+
 Route::middleware(['auth:sanctum', 'company.context'])->group(function () {
     // Import de planes
     Route::post('/plans/import', PlanImportController::class)
