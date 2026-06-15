@@ -72,9 +72,11 @@ class DemoRolesCommand extends Command
             'status' => 'active',
         ]);
 
-        // Cupos generosos por rol (licencia).
+        // Cupos por rol (licencia). Con holgura para que el user "dev" (que toma
+        // un asiento de cada rol) no deje los cupos al límite y se pueda seguir
+        // probando la asignación de miembros.
         $roles = Role::query()->get()->keyBy('slug');
-        foreach ([RoleCatalog::SEGUIMIENTO => 3, RoleCatalog::SUPERVISOR => 2, RoleCatalog::RRHH => 2, RoleCatalog::ENCARGADO => 2, RoleCatalog::OPERARIO => 100] as $slug => $quota) {
+        foreach ([RoleCatalog::SEGUIMIENTO => 5, RoleCatalog::SUPERVISOR => 4, RoleCatalog::RRHH => 4, RoleCatalog::ENCARGADO => 4, RoleCatalog::OPERARIO => 100] as $slug => $quota) {
             CompanyRoleQuota::query()->create([
                 'company_id' => $company->id,
                 'role_id' => $roles[$slug]->id,
@@ -98,6 +100,25 @@ class DemoRolesCommand extends Command
                 'company_id' => $company->id,
             ]);
             $usersByRole[$slug] = $user;
+        }
+
+        // Usuario "dev" con TODOS los roles: la unión de permisos le da acceso
+        // total dentro de la empresa para testear el flujo completo sin cambiar
+        // de usuario. Como todas las memberships son de la misma empresa, no
+        // necesita el header X-Company-Id.
+        $dev = User::query()->create([
+            'name' => 'Dev Demo (todos los roles)',
+            'email' => 'dev'.self::EMAIL_DOMAIN,
+            'password' => Hash::make(self::PASSWORD),
+            'company_id' => $company->id,
+            'activated_at' => now(),
+        ]);
+        foreach ($roles as $role) {
+            CompanyMembership::query()->create([
+                'user_id' => $dev->id,
+                'role_id' => $role->id,
+                'company_id' => $company->id,
+            ]);
         }
 
         // Nómina de operarios: el user "operario" vinculado + dos más.
@@ -188,6 +209,7 @@ class DemoRolesCommand extends Command
     private function printCredentials(): void
     {
         $rows = [
+            ['dev'.self::EMAIL_DOMAIN, 'TODOS', 'Acceso total dentro de la empresa (unión de los 6 roles). Para testear todo el flujo.'],
             ['owner'.self::EMAIL_DOMAIN, 'owner', 'Ve todo + asigna roles (POST /members). No edita ni ejecuta.'],
             ['seguimiento'.self::EMAIL_DOMAIN, 'seguimiento', 'Ve plan/operarios/tareas + métricas + import.'],
             ['supervisor'.self::EMAIL_DOMAIN, 'supervisor', 'Ve + asigna rrhh/encargado (POST /members).'],
@@ -198,7 +220,8 @@ class DemoRolesCommand extends Command
 
         $this->newLine();
         $this->info('Empresa demo: "'.self::COMPANY_NAME.'" (licencia activa, cupos cargados).');
-        $this->info('Password de todos: "'.self::PASSWORD.'". Mandá el header X-Company-Id de esta empresa en cada request.');
+        $this->info('Password de todos: "'.self::PASSWORD.'". No hace falta X-Company-Id (cada user es de una sola empresa).');
+        $this->info('Para testear TODO el flujo sin cambiar de usuario, usá dev'.self::EMAIL_DOMAIN.'.');
         $this->table(['Email', 'Rol', 'Qué puede hacer'], $rows);
         $this->line('Login: POST /api/auth/token {email, password}. Para borrar: php artisan demo:roles --clear');
     }

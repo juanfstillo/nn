@@ -29,6 +29,7 @@ docker compose exec app php artisan demo:roles --clear  # borra SOLO la demo, de
 
 | Email | Rol | Qué puede hacer |
 |---|---|---|
+| `dev@demo.test` | **TODOS** | **Acceso total dentro de la empresa** (unión de los 6 roles). Para testear todo el flujo sin cambiar de usuario. |
 | `owner@demo.test` | owner | Ve todo + asigna roles (`POST /members`). No edita ni ejecuta. |
 | `seguimiento@demo.test` | seguimiento | Ve plan/operarios/tareas + métricas + import. |
 | `supervisor@demo.test` | supervisor | Ve + asigna rrhh/encargado (`POST /members`). |
@@ -36,8 +37,14 @@ docker compose exec app php artisan demo:roles --clear  # borra SOLO la demo, de
 | `encargado@demo.test` | encargado | Crea/edita plannings, módulos y asignaciones. |
 | `operario@demo.test` | operario | Ve SUS tareas (`/me/assignments`) y las start/complete. |
 
+**Para QA/dev que necesita probar TODO** (agregar, sacar, asignar, ejecutar): usar
+`dev@demo.test`. Tiene los 6 roles en la empresa, así que por la **unión de permisos** accede a
+todo (los 11 permisos) y se comporta como un usuario normal — no es superadmin global ni necesita
+configuración extra. (Ningún rol de negocio *individual* hace todo: están repartidos a propósito —
+encargado planifica, rrhh la nómina, owner/supervisor asignan roles, operario ejecuta.)
+
 La nómina incluye dos operarios extra **sin password** (invitados, no activados): no loguean hasta
-activarse. Los que entran son los 6 de la tabla.
+activarse. Los que entran son los de la tabla (incluido `dev`).
 
 ### Cómo ingresar
 
