@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\AuthTokenFromCookie;
 use App\Services\MemberException;
 use App\Services\MemberService;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +34,9 @@ final class AuthActivationController extends Controller
             throw $e->toResponse();
         }
 
-        // Emite un token para que el usuario quede logueado tras activar.
+        // Emite un token y setea la cookie HttpOnly: el usuario queda logueado
+        // tras activar, igual que en el login (el navegador usa la cookie; el
+        // body sirve para clientes Bearer).
         $plainToken = $user->createToken('api')->plainTextToken;
 
         return response()->json([
@@ -44,6 +47,6 @@ final class AuthActivationController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
             ],
-        ], 200);
+        ], 200)->withCookie(AuthTokenFromCookie::make($request, $plainToken));
     }
 }

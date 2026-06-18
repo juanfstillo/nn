@@ -117,8 +117,12 @@ Etapa 2.
 > por `/api/operators`, rol rrhh). Tests: `MemberAssignmentTest` (9). Detalle: [permissions.md](permissions.md).
 >
 > **Pendiente de la etapa**: (a) **mailer real** — hoy el token de invitación se devuelve en la
-> respuesta y se loguea; falta elegir proveedor (Resend/SES) y enviar el mail de verdad; (b) reset de
-> password (password broker de Laravel); (c) decisión sobre cupo sin definir = ilimitado.
+> respuesta y se loguea; falta elegir proveedor (Resend/SES) y enviar el mail de verdad (y al
+> conectarlo, **sacar `invitation_token` de la respuesta** de `/members`); (b) reset de password
+> (password broker de Laravel); (c) decisión sobre cupo sin definir = ilimitado; (d) **notificación
+> por mail al user YA ACTIVO** que es agregado a otra empresa — hoy no se le avisa nada (token null),
+> se entera recién en el próximo login al ver la empresa nueva en el selector de cuenta; cuando haya
+> mailer, mandarle un aviso "te agregaron a [empresa] como [rol]" (no un link de activación).
 
 ### Diseño original (referencia)
 

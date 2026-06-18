@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -21,6 +22,9 @@ class AuthTokenFromCookie
 {
     public const COOKIE = 'auth_token';
 
+    /** Vida de la cookie de sesión del navegador, en minutos (7 días). */
+    public const TTL_MINUTES = 60 * 24 * 7;
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! $request->headers->has('Authorization')) {
@@ -32,5 +36,23 @@ class AuthTokenFromCookie
         }
 
         return $next($request);
+    }
+
+    /**
+     * Cookie HttpOnly con el token de sesión (definición única, la usan login
+     * y activación). SameSite=Lax corta CSRF cross-site; Secure según el
+     * protocolo (true en HTTPS prod, false en local HTTP).
+     */
+    public static function make(Request $request, string $value): Cookie
+    {
+        return cookie(self::COOKIE, $value, self::TTL_MINUTES, '/', null, $request->isSecure(), true, false, 'lax');
+    }
+
+    /**
+     * Cookie vencida para cerrar sesión.
+     */
+    public static function forget(Request $request): Cookie
+    {
+        return cookie(self::COOKIE, '', -1, '/', null, $request->isSecure(), true, false, 'lax');
     }
 }

@@ -137,9 +137,14 @@ class MemberAssignmentTest extends TestCase
             ->assertCreated()
             ->json('data.invitation_token');
 
-        $this->postJson('/api/auth/activate', ['token' => $token, 'password' => 'secret123'])
+        $activated = $this->postJson('/api/auth/activate', ['token' => $token, 'password' => 'secret123'])
             ->assertOk()
             ->assertJsonStructure(['token', 'user' => ['id', 'email']]);
+
+        // Queda logueado por cookie HttpOnly, igual que en el login.
+        $cookie = $activated->getCookie('auth_token', false);
+        $this->assertNotNull($cookie, 'El activate debe setear la cookie de sesión');
+        $this->assertTrue($cookie->isHttpOnly());
 
         $user = User::query()->where('email', 'activate-me@test.test')->firstOrFail();
         $this->assertNotNull($user->fresh()->password);

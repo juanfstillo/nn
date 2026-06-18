@@ -22,9 +22,6 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 final class AuthTokenController extends Controller
 {
-    /** Vida de la cookie del navegador, en minutos (7 días). */
-    private const COOKIE_TTL = 60 * 24 * 7;
-
     /**
      * @throws ValidationException
      */
@@ -53,7 +50,7 @@ final class AuthTokenController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
             ],
-        ], 200)->withCookie($this->tokenCookie($request, $plainToken));
+        ], 200)->withCookie(AuthTokenFromCookie::make($request, $plainToken));
     }
 
     /**
@@ -68,38 +65,6 @@ final class AuthTokenController extends Controller
         }
 
         return response()->json(['message' => 'Logged out.'], 200)
-            ->withCookie($this->forgetTokenCookie($request));
-    }
-
-    private function tokenCookie(Request $request, string $value): \Symfony\Component\HttpFoundation\Cookie
-    {
-        // httpOnly = true (JS no lo lee), sameSite = lax (corta CSRF cross-site),
-        // secure según el protocolo (true en prod HTTPS, false en local HTTP).
-        return cookie(
-            AuthTokenFromCookie::COOKIE,
-            $value,
-            self::COOKIE_TTL,
-            '/',
-            null,
-            $request->isSecure(),
-            true,
-            false,
-            'lax',
-        );
-    }
-
-    private function forgetTokenCookie(Request $request): \Symfony\Component\HttpFoundation\Cookie
-    {
-        return cookie(
-            AuthTokenFromCookie::COOKIE,
-            '',
-            -1,
-            '/',
-            null,
-            $request->isSecure(),
-            true,
-            false,
-            'lax',
-        );
+            ->withCookie(AuthTokenFromCookie::forget($request));
     }
 }
